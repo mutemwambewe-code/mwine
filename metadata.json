@@ -1,0 +1,8 @@
+{
+  "name": "Property Management Platform",
+  "description": "Comprehensive property, tenant, billing, and notification management application",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

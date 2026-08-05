@@ -1,0 +1,96 @@
+'use client';
+
+import { createContext, useContext, useMemo, ReactNode, useEffect, useState } from 'react';
+import { useUser, useFirestore, useDoc } from '@/firebase';
+import { UserProfile } from '@/lib/types';
+import { doc } from 'firebase/firestore';
+
+interface SubscriptionState {
+  status: UserProfile['subscription_status'];
+  plan: UserProfile['plan'];
+  trial_end_date: string | null;
+  current_period_end: string | null;
+  isTrial: boolean;
+  isActive: boolean;
+  isGated: boolean;
+  isAdmin: boolean;
+}
+
+interface SubscriptionContextType {
+  userProfile: UserProfile | null;
+  subscription: SubscriptionState;
+  isLoading: boolean;
+}
+
+const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
+
+export function SubscriptionProvider({ children }: { children: ReactNode }) {
+  const { user, isUserLoading: isAuthLoading } = useUser();
+  const firestore = useFirestore();
+
+  const userDocRef = useMemo(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [user, firestore]);
+
+  const { data: realUserProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
+
+  const userProfile = realUserProfile || (user ? {
+    uid: user.uid,
+    email: user.email || '',
+    name: user.displayName || 'User',
+    subscription_status: 'INACTIVE',
+    role: 'USER'
+  } as UserProfile : null);
+
+  const subscription = useMemo<SubscriptionState>(() => {
+    if (!userProfile) {
+      return {
+        status: null,
+        plan: null,
+        isTrial: false,
+        isActive: false,
+        isGated: false,
+        isAdmin: false,
+        trial_end_date: null,
+        current_period_end: null,
+      };
+    }
+
+    const status = userProfile.subscription_status;
+    const isAdmin = userProfile.role === 'ADMIN';
+    const isTrial = status === 'TRIAL';
+    const isActive = status === 'ACTIVE' || isAdmin;
+
+    // Determine if user should be gated
+    // Gated if not active AND not trialing
+    const isGated = !isActive && !isTrial;
+
+    return {
+      status,
+      plan: userProfile.plan,
+      isTrial,
+      isActive,
+      isGated,
+      isAdmin,
+      trial_end_date: userProfile.trial_end_date,
+      current_period_end: userProfile.current_period_end,
+    };
+  }, [userProfile]);
+
+  const value = {
+    userProfile,
+    subscription,
+    isLoading: isAuthLoading || isProfileLoading,
+  };
+
+  return <SubscriptionContext.Provider value={value}>{children}</SubscriptionContext.Provider>;
+}
+
+export function useSubscription() {
+  const context = useContext(SubscriptionContext);
+  if (context === undefined) {
+    throw new Error('useSubscription must be used within a SubscriptionProvider');
+  }
+  return context;
+}
