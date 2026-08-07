@@ -20,7 +20,7 @@ export function isResendConfigured(): boolean {
 }
 
 export function getFromEmailAddress(): string {
-  return process.env.RESEND_FROM_EMAIL || 'Assetta Invoicing <onboarding@resend.dev>';
+  return process.env.RESEND_FROM_EMAIL || 'Assetta Reminders <reminders@assetta.site>';
 }
 
 export interface InvoiceEmailPayload {

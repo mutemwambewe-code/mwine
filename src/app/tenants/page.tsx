@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-export default function TenantsPage({}) {
+export default function TenantsPage() {
   const router = useRouter();
   return (
     <div className="flex flex-col gap-6">

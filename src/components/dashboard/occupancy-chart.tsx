@@ -90,7 +90,6 @@ export function OccupancyChart() {
                 tickLine={false} 
                 axisLine={false} 
                 width={150}
-                tick={{ width: 140 }}
             />
             <Tooltip cursor={{ fill: 'hsla(var(--card-foreground) / 0.1)' }} content={<CustomTooltip />} />
             <Legend wrapperStyle={{fontSize: "0.8rem"}} />

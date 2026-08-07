@@ -27,7 +27,7 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
-function SettingsPage({}) {
+export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
   const router = useRouter();
@@ -350,6 +350,3 @@ function SettingsPage({}) {
     </div>
   );
 }
-
-
-export default SettingsPage;

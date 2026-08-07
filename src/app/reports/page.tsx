@@ -271,14 +271,10 @@ function ReportsPageContent() {
   );
 }
 
-function ReportsPage({ title }: { title?: string }) {
+export default function ReportsPage() {
   return (
     <Suspense fallback={<div>Loading...</div>}>
       <ReportsPageContent />
     </Suspense>
   )
 }
-
-
-ReportsPage.title = "Reports & Analytics";
-export default ReportsPage;

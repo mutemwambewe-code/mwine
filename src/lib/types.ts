@@ -37,7 +37,7 @@ export type Payment = {
   date: string;
   amount: number;
   method: 'Mobile Money' | 'Bank Transfer' | 'Cash';
-  status: 'pending' | 'completed' | 'failed';
+  status?: 'pending' | 'completed' | 'failed';
   reference?: string; // Lenco Reference or Manual Ref
 };
 
@@ -63,6 +63,7 @@ export type OverviewStats = {
   collectionRate: number;
   totalTenants: number;
   totalProperties: number;
+  totalUnits?: number;
 };
 
 export type MessageLog = {

@@ -3,7 +3,7 @@
 import { CommunicationCenter } from "@/components/communication/communication-center";
 import { Suspense } from "react";
 
-function CommunicationPage({}) {
+export default function CommunicationPage() {
   return (
     <Suspense fallback={<div>Loading...</div>}>
         <CommunicationCenter />
@@ -11,4 +11,4 @@ function CommunicationPage({}) {
   );
 }
 
-export default CommunicationPage;
+

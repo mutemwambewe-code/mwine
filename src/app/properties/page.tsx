@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-export default function PropertiesPage({}) {
+export default function PropertiesPage() {
   const router = useRouter();
   return (
     <div className="flex flex-col gap-6">

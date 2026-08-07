@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-export default function UtilitiesPage({ title }: { title?: string }) {
+export default function UtilitiesPage() {
   const router = useRouter();
   return (
     <div className="flex flex-col gap-6">
@@ -29,4 +29,4 @@ export default function UtilitiesPage({ title }: { title?: string }) {
   );
 }
 
-UtilitiesPage.title = "Utility Management";
+

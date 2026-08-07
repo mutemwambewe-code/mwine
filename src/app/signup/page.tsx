@@ -157,4 +157,4 @@ export default function SignupPage() {
   );
 }
 
-SignupPage.title = 'Sign Up';
+
