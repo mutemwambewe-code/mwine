@@ -4,6 +4,7 @@ import { ClientProviders } from '@/components/providers/client-providers';
 import { AppLogo } from '@/components/layout/app-logo';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
 import Script from 'next/script';
+import { Analytics } from '@vercel/analytics/next';
 
 export const metadata: Metadata = {
   title: 'Assetta',
@@ -35,6 +36,7 @@ export default function RootLayout({
         <ClientProviders>
           {children}
         </ClientProviders>
+        <Analytics />
       </body>
     </html>
   );
