@@ -20,7 +20,103 @@ export function isResendConfigured(): boolean {
 }
 
 export function getFromEmailAddress(): string {
-  return process.env.RESEND_FROM_EMAIL || 'Assetta Reminders <reminders@assetta.site>';
+  const envFrom = process.env.RESEND_FROM_EMAIL;
+  if (envFrom && envFrom.trim() !== '') {
+    const trimmed = envFrom.trim();
+    // Resend requires onboarding@resend.dev when using the free resend.dev test domain.
+    // If user passed e.g. "invoices@resend.dev" or "Assetta <invoices@resend.dev>", convert to onboarding@resend.dev
+    if (trimmed.includes('resend.dev') && !trimmed.includes('onboarding@resend.dev')) {
+      return trimmed.replace(/[\w.-]+@resend\.dev/i, 'onboarding@resend.dev');
+    }
+    return trimmed;
+  }
+  return 'Assetta Reminders <reminders@assetta.site>';
+}
+
+export async function sendResendEmailWithFallback(params: {
+  to: string[];
+  subject: string;
+  html: string;
+  customFrom?: string;
+}): Promise<{ success: boolean; message: string; data?: any; resendConfigured: boolean }> {
+  if (!isResendConfigured()) {
+    return {
+      success: false,
+      message: 'RESEND_API_KEY is missing in server environment variables. Please add RESEND_API_KEY in Vercel project settings.',
+      resendConfigured: false,
+    };
+  }
+
+  const resend = getResendClient();
+  let primaryFrom = params.customFrom || getFromEmailAddress();
+
+  try {
+    const response = await resend.emails.send({
+      from: primaryFrom,
+      to: params.to,
+      subject: params.subject,
+      html: params.html,
+    });
+
+    if (response.error) {
+      const errorMsg = response.error.message || '';
+      console.warn(`[Resend] Send attempt with from="${primaryFrom}" failed: ${errorMsg}`);
+
+      // Fallback attempt if custom domain is unverified or resend.dev subaddress failed
+      if (
+        !primaryFrom.includes('onboarding@resend.dev') &&
+        (errorMsg.toLowerCase().includes('domain') ||
+          errorMsg.toLowerCase().includes('verify') ||
+          errorMsg.toLowerCase().includes('not verified') ||
+          errorMsg.toLowerCase().includes('resend.dev'))
+      ) {
+        const fallbackFrom = 'Assetta Reminders <onboarding@resend.dev>';
+        console.log(`[Resend] Attempting fallback with from="${fallbackFrom}"...`);
+        
+        const fallbackResponse = await resend.emails.send({
+          from: fallbackFrom,
+          to: params.to,
+          subject: params.subject,
+          html: params.html,
+        });
+
+        if (!fallbackResponse.error) {
+          return {
+            success: true,
+            message: `Email sent via Resend onboarding domain (${params.to.join(', ')}).`,
+            data: fallbackResponse.data,
+            resendConfigured: true,
+          };
+        } else {
+          return {
+            success: false,
+            message: `Resend Error: ${errorMsg}. Fallback error: ${fallbackResponse.error.message}`,
+            resendConfigured: true,
+          };
+        }
+      }
+
+      return {
+        success: false,
+        message: `Resend error: ${errorMsg}`,
+        resendConfigured: true,
+      };
+    }
+
+    return {
+      success: true,
+      message: `Email successfully sent to ${params.to.join(', ')}`,
+      data: response.data,
+      resendConfigured: true,
+    };
+  } catch (err: any) {
+    console.error('[Resend] Unexpected exception during email dispatch:', err);
+    return {
+      success: false,
+      message: `Email dispatch exception: ${err?.message || 'Unknown error'}`,
+      resendConfigured: true,
+    };
+  }
 }
 
 export interface InvoiceEmailPayload {

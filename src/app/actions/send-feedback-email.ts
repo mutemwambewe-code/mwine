@@ -1,6 +1,6 @@
 'use server';
 
-import { getResendClient, getFromEmailAddress, isResendConfigured } from '@/lib/resend';
+import { sendResendEmailWithFallback, isResendConfigured } from '@/lib/resend';
 
 interface UserInfo {
   email?: string | null;
@@ -38,46 +38,15 @@ export async function sendFeedbackEmail(
     </html>
   `;
 
-  if (!isResendConfigured()) {
-    console.warn('[Resend Feedback] RESEND_API_KEY is not configured in environment variables.');
-    return {
-      success: false,
-      message: 'RESEND_API_KEY is missing in server environment settings.',
-      resendConfigured: false,
-    };
-  }
+  const res = await sendResendEmailWithFallback({
+    to: [toEmail],
+    subject,
+    html: emailBody,
+  });
 
-  try {
-    const resend = getResendClient();
-    const from = getFromEmailAddress();
-
-    const { data, error } = await resend.emails.send({
-      from,
-      to: [toEmail],
-      subject,
-      html: emailBody,
-    });
-
-    if (error) {
-      console.error('[Resend Feedback] Error response from Resend API:', error);
-      return {
-        success: false,
-        message: `Resend error: ${error.message}`,
-        resendConfigured: true,
-      };
-    }
-
-    return {
-      success: true,
-      message: 'Thank you! Your feedback has been sent successfully via Resend.',
-      resendConfigured: true,
-    };
-  } catch (error: any) {
-    console.error('[Resend Feedback] Exception:', error);
-    return {
-      success: false,
-      message: `Failed to send feedback email: ${error?.message || 'Unknown error'}`,
-      resendConfigured: isResendConfigured(),
-    };
-  }
+  return {
+    success: res.success,
+    message: res.message,
+    resendConfigured: res.resendConfigured,
+  };
 }

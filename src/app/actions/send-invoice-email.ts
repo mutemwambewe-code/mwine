@@ -1,7 +1,7 @@
 'use server';
 
 import type { Invoice } from '@/lib/types';
-import { getResendClient, getFromEmailAddress, generateInvoiceEmailHTML, isResendConfigured } from '@/lib/resend';
+import { getResendClient, getFromEmailAddress, generateInvoiceEmailHTML, isResendConfigured, sendResendEmailWithFallback } from '@/lib/resend';
 
 export interface SendEmailResponse {
   success: boolean;
@@ -46,52 +46,21 @@ export async function sendInvoiceEmail(
     };
   }
 
-  if (!isResendConfigured()) {
-    console.warn('[Resend Action] RESEND_API_KEY environment variable is not configured.');
-    return {
-      success: false,
-      message: 'RESEND_API_KEY is not configured in environment variables. Please add RESEND_API_KEY to send live emails via Resend.',
-      resendConfigured: false,
-    };
-  }
+  const subject = customSubject || `Invoice #${invoice.id.slice(0, 8)} from Assetta for ${invoice.propertyName}`;
+  const html = generateInvoiceEmailHTML(invoice, tenantEmail, customNotes);
 
-  try {
-    const resend = getResendClient();
-    const from = getFromEmailAddress();
-    const subject = customSubject || `Invoice #${invoice.id.slice(0, 8)} from Assetta for ${invoice.propertyName}`;
-    const html = generateInvoiceEmailHTML(invoice, tenantEmail, customNotes);
+  const res = await sendResendEmailWithFallback({
+    to: [tenantEmail.trim()],
+    subject,
+    html,
+  });
 
-    const { data, error } = await resend.emails.send({
-      from,
-      to: [tenantEmail.trim()],
-      subject,
-      html,
-    });
-
-    if (error) {
-      console.error('[Resend Action] Resend API Error:', error);
-      return {
-        success: false,
-        message: `Resend error: ${error.message}`,
-        resendConfigured: true,
-      };
-    }
-
-    console.log('[Resend Action] Invoice email sent successfully, ID:', data?.id);
-    return {
-      success: true,
-      message: `Invoice email successfully sent to ${tenantEmail}`,
-      emailId: data?.id,
-      resendConfigured: true,
-    };
-  } catch (error: any) {
-    console.error('[Resend Action] Error sending invoice email via Resend:', error);
-    return {
-      success: false,
-      message: `Failed to send email: ${error?.message || 'Unknown error'}`,
-      resendConfigured: isResendConfigured(),
-    };
-  }
+  return {
+    success: res.success,
+    message: res.message,
+    emailId: res.data?.id,
+    resendConfigured: res.resendConfigured,
+  };
 }
 
 /**
@@ -127,22 +96,20 @@ export async function sendBulkInvoiceEmails(
 
   try {
     const resend = getResendClient();
-    const from = getFromEmailAddress();
-    
-    // Prepare all email payloads for Resend batch API
-    const preparedItems = items.map((item) => {
-      const subject = item.customSubject || `Invoice from Assetta for ${item.invoice.propertyName}`;
-      const html = generateInvoiceEmailHTML(item.invoice, item.tenantEmail, item.customNotes);
-      return {
+    let from = getFromEmailAddress();
+
+    const buildPayloads = (fromAddress: string) =>
+      items.map((item) => ({
         item,
         payload: {
-          from,
+          from: fromAddress,
           to: [item.tenantEmail.trim()],
-          subject,
-          html,
+          subject: item.customSubject || `Invoice from Assetta for ${item.invoice.propertyName}`,
+          html: generateInvoiceEmailHTML(item.invoice, item.tenantEmail, item.customNotes),
         },
-      };
-    });
+      }));
+
+    let preparedItems = buildPayloads(from);
 
     // Chunk requests into batches of max 100 items as required by Resend Batch API
     const BATCH_SIZE = 100;
@@ -152,11 +119,28 @@ export async function sendBulkInvoiceEmails(
 
     for (let i = 0; i < preparedItems.length; i += BATCH_SIZE) {
       const batchSlice = preparedItems.slice(i, i + BATCH_SIZE);
-      const batchPayloads = batchSlice.map((b) => b.payload);
+      let batchPayloads = batchSlice.map((b) => b.payload);
 
       console.log(`[Resend Action] Executing resend.batch.send for items ${i + 1} to ${i + batchSlice.length}`);
-      
-      const { data, error } = await resend.batch.send(batchPayloads);
+
+      let { data, error } = await resend.batch.send(batchPayloads);
+
+      // Retry with fallback onboarding address if domain verification error occurs
+      if (
+        error &&
+        !from.includes('onboarding@resend.dev') &&
+        (error.message?.toLowerCase().includes('domain') ||
+          error.message?.toLowerCase().includes('verify') ||
+          error.message?.toLowerCase().includes('not verified') ||
+          error.message?.toLowerCase().includes('resend.dev'))
+      ) {
+        const fallbackFrom = 'Assetta Reminders <onboarding@resend.dev>';
+        console.warn(`[Resend Action] Batch send failed with primary from="${from}". Retrying batch with "${fallbackFrom}"...`);
+        const fallbackSlice = buildPayloads(fallbackFrom).slice(i, i + BATCH_SIZE);
+        const fallbackRes = await resend.batch.send(fallbackSlice.map((b) => b.payload));
+        data = fallbackRes.data;
+        error = fallbackRes.error;
+      }
 
       if (error) {
         console.error('[Resend Action] Batch send failed with error:', error);
@@ -169,7 +153,6 @@ export async function sendBulkInvoiceEmails(
           });
         });
       } else if (data && data.data) {
-        // Resend batch returns an array of responses for each email in order
         data.data.forEach((res, idx) => {
           const tenantEmail = batchSlice[idx].item.tenantEmail;
           if (res.id) {
