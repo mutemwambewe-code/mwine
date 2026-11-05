@@ -8,9 +8,11 @@ import { Loader2 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { authHeaders } from '@/lib/auth-headers';
 import { useRouter } from 'next/navigation';
+import { formatKwacha, type PlanSelection } from '@/lib/pricing';
 
 interface LencoPaymentProps {
     amount: number;
+    plan: PlanSelection;
     email?: string;
     className?: string;
     reference: string;
@@ -37,6 +39,7 @@ declare global {
 
 export function LencoPayment({
     amount,
+    plan,
     email,
     className,
     reference: initialReference,
@@ -131,7 +134,7 @@ export function LencoPayment({
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...(await authHeaders(user)) },
                 body: JSON.stringify({
-                    amount,
+                    plan,
                     mobileNumber: phone || "0970000000",
                     provider: "MTN"
                 })
@@ -155,7 +158,7 @@ export function LencoPayment({
                 key: publicKey,
                 reference: refToUse,
                 email: email || user?.email,
-                amount: amount,
+                amount: initData.amount,
                 currency: "ZMW",
                 customer: {
                     firstName: firstName || user?.displayName?.split(' ')[0] || 'Customer',
@@ -233,7 +236,7 @@ export function LencoPayment({
                 ) : status === 'pending' ? (
                     'Re-check Payment'
                 ) : (
-                    `Pay K${amount}`
+                    `Pay ${formatKwacha(amount)}`
                 )}
             </Button>
 

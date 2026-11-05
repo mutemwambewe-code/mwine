@@ -17,6 +17,14 @@ service cloud.firestore {
     }
 
     /**
+     * @description Checks a property's unit count is a whole number. Billing is based on it.
+     */
+    function hasValidUnits() {
+      let units = request.resource.data.get('units', 0);
+      return units is int && units >= 0;
+    }
+
+    /**
      * @description Checks if the user is the owner of the existing document.
      */
     function isExistingOwner(userId) {
@@ -80,8 +88,8 @@ service cloud.firestore {
       match /properties/{propertyId} {
         allow get: if isOwner(userId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId);
-        allow update: if isOwner(userId);
+        allow create: if isOwner(userId) && hasValidUnits();
+        allow update: if isOwner(userId) && hasValidUnits();
         allow delete: if isOwner(userId);
       }
 

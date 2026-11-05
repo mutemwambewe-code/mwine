@@ -9,12 +9,11 @@ import { useSubscription } from '@/hooks/use-subscription';
 import { useUser } from '@/firebase/provider';
 import { format } from 'date-fns';
 import { Loader2, ShieldCheck } from 'lucide-react';
-import { SubscriptionPaywallModal } from '@/components/subscription/subscription-paywall-modal';
+import Link from 'next/link';
 
 export function BillingSettings() {
     const { user } = useUser();
     const { subscription, isLoading } = useSubscription();
-    const [showPaywall, setShowPaywall] = React.useState(false);
 
     if (isLoading) {
         return <div className="flex justify-center p-6"><Loader2 className="h-6 w-6 animate-spin" /></div>;
@@ -38,7 +37,7 @@ export function BillingSettings() {
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle>Subscription Status</CardTitle>
-                            <CardDescription>Manage your Assetta Pro membership and billing details.</CardDescription>
+                            <CardDescription>Manage your Assetta subscription and billing details.</CardDescription>
                         </div>
                         {isAdmin && (
                             <Badge variant="outline" className="border-purple-500 text-purple-700 gap-1">
@@ -54,7 +53,7 @@ export function BillingSettings() {
                             <p className="font-medium">Current Plan</p>
                             <div className="flex items-center gap-2">
                                 <span className="text-2xl font-bold">
-                                    {subscription.isActive ? 'Assetta Pro' : 'Free Trial'}
+                                    {subscription.isActive ? 'Active Plan' : 'Free Trial'}
                                 </span>
                                 {subscription.isActive ? (
                                     <Badge className="bg-green-600">Active {isAdmin ? '(Admin)' : ''}</Badge>
@@ -65,18 +64,14 @@ export function BillingSettings() {
                                 )}
                             </div>
                         </div>
-                        <div className="text-right">
-                            <p className="text-sm text-muted-foreground">Price</p>
-                            <p className="font-medium">ZMW 150 <span className="text-sm font-normal text-muted-foreground">/ month</span></p>
-                        </div>
                     </div>
 
                     {!subscription.isActive ? (
                         <div className="bg-yellow-50 border-yellow-200 border p-4 rounded-md text-sm text-yellow-800">
-                            <p className="font-semibold mb-1">Upgrade to Pro</p>
-                            <p>Unlock unlimited properties, ZRA Tax Hub, and Lease Generation.</p>
-                            <Button className="mt-3 w-full sm:w-auto" onClick={() => setShowPaywall(true)}>
-                                Subscribe Now via Mobile Money
+                            <p className="font-semibold mb-1">Choose your plan</p>
+                            <p>Build a plan around your units and messages, then pay with mobile money.</p>
+                            <Button asChild className="mt-3 w-full sm:w-auto">
+                                <Link href="/billing">Choose your plan</Link>
                             </Button>
                         </div>
                     ) : (
@@ -98,7 +93,6 @@ export function BillingSettings() {
                     </div>
                 </CardContent>
             </Card>
-            <SubscriptionPaywallModal isOpen={showPaywall} onClose={() => setShowPaywall(false)} />
         </div>
     );
 }

@@ -4,6 +4,7 @@ import type { Invoice } from '@/lib/types';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getResendClient, getFromEmailAddress, generateInvoiceEmailHTML, isResendConfigured, sendResendEmailWithFallback } from '@/lib/resend';
 import { getSubscribedUid } from '@/lib/server-auth';
+import { reserveUsage } from '@/lib/usage';
 
 const MAX_BULK_EMAILS = 500;
 const NOT_AUTHORISED_MESSAGE = 'You can only email invoices to your own tenants, on an active subscription.';
@@ -15,27 +16,29 @@ function normaliseEmail(email: unknown): string {
 /**
  * Confirms the caller has an active subscription and that every address is the
  * one on file for that invoice's tenant, in the caller's own account. Without
- * this, these actions could send email from Assetta to any address.
+ * this, these actions could send email from Assetta to any address. Returns the
+ * caller's UID when the send may go ahead.
  */
 async function canEmailRecipients(
   idToken: string,
   recipients: { invoice: Invoice; tenantEmail: string }[]
-): Promise<boolean> {
+): Promise<string | null> {
   const uid = await getSubscribedUid(idToken);
-  if (!uid) return false;
+  if (!uid) return null;
 
   try {
     const db = getAdminDb();
     const tenants = db.collection('users').doc(uid).collection('tenants');
     const snapshots = await db.getAll(...recipients.map((r) => tenants.doc(r.invoice.tenantId)));
 
-    return snapshots.every((snapshot, index) => {
+    const allOnFile = snapshots.every((snapshot, index) => {
       const onFile = normaliseEmail(snapshot.data()?.email);
       return onFile !== '' && onFile === normaliseEmail(recipients[index].tenantEmail);
     });
+    return allOnFile ? uid : null;
   } catch (error) {
     console.error('[Resend Action] Recipient check failed:', error);
-    return false;
+    return null;
   }
 }
 
@@ -81,8 +84,14 @@ export async function sendInvoiceEmail(
     };
   }
 
-  if (!(await canEmailRecipients(idToken, [{ invoice, tenantEmail }]))) {
+  const uid = await canEmailRecipients(idToken, [{ invoice, tenantEmail }]);
+  if (!uid) {
     return { success: false, message: NOT_AUTHORISED_MESSAGE, resendConfigured: isResendConfigured() };
+  }
+
+  const reservation = await reserveUsage(uid, 'email', 1);
+  if (!reservation.allowed) {
+    return { success: false, message: reservation.message, resendConfigured: isResendConfigured() };
   }
 
   const subject = customSubject || `Invoice #${invoice.id.slice(0, 8)} from Assetta for ${invoice.propertyName}`;
@@ -93,6 +102,7 @@ export async function sendInvoiceEmail(
     subject,
     html,
   });
+  if (!res.success) await reservation.release();
 
   return {
     success: res.success,
@@ -120,7 +130,8 @@ export async function sendBulkInvoiceEmails(
     };
   }
 
-  if (items.length > MAX_BULK_EMAILS || !(await canEmailRecipients(idToken, items))) {
+  const uid = items.length > MAX_BULK_EMAILS ? null : await canEmailRecipients(idToken, items);
+  if (!uid) {
     return {
       success: false,
       totalCount: items.length,
@@ -140,6 +151,18 @@ export async function sendBulkInvoiceEmails(
       failCount: items.length,
       message: 'RESEND_API_KEY is not configured in environment variables. Please set RESEND_API_KEY in server environment settings.',
       resendConfigured: false,
+    };
+  }
+
+  const reservation = await reserveUsage(uid, 'email', items.length);
+  if (!reservation.allowed) {
+    return {
+      success: false,
+      totalCount: items.length,
+      successCount: 0,
+      failCount: items.length,
+      message: reservation.message,
+      resendConfigured: true,
     };
   }
 
@@ -223,6 +246,8 @@ export async function sendBulkInvoiceEmails(
       }
     }
 
+    if (overallFailCount > 0) await reservation.release(overallFailCount);
+
     const success = overallFailCount === 0;
     const message = success
       ? `Successfully sent ${overallSuccessCount} invoice email(s) via Resend.`
@@ -239,6 +264,7 @@ export async function sendBulkInvoiceEmails(
     };
   } catch (error: any) {
     console.error('[Resend Action] Unhandled exception in sendBulkInvoiceEmails:', error);
+    await reservation.release();
     return {
       success: false,
       totalCount: items.length,

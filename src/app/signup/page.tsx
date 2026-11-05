@@ -9,15 +9,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useAuth, useFirestore } from '@/firebase';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { addDays } from 'date-fns';
 import { UserProfile } from '@/lib/types';
+import { TRIAL_DAYS } from '@/lib/pricing';
 
 const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -53,7 +53,7 @@ export default function SignupPage() {
         displayName: values.name,
       });
 
-      // Create user profile document in Firestore requiring subscription payment
+      // The profile starts inactive. Only the server can start the free trial.
       const userProfileRef = doc(firestore, 'users', user.uid);
       const newUserProfile: UserProfile = {
         uid: user.uid,
@@ -63,13 +63,18 @@ export default function SignupPage() {
         role: 'USER', // Default role is USER
         trial_start_date: new Date().toISOString(),
         trial_end_date: new Date().toISOString(),
-        subscription_status: 'INACTIVE', // Requires subscription payment before using the app
+        subscription_status: 'INACTIVE',
         plan: null,
         current_period_end: null,
       };
       await setDoc(userProfileRef, newUserProfile);
 
-      router.push('/billing');
+      // The free trial is limited to verified email addresses.
+      await sendEmailVerification(user).catch((error) => {
+        console.error('Verification email failed:', error);
+      });
+
+      router.push('/verify-email');
     } catch (error: any) {
       console.error('Signup error:', error);
       let errorMessage = 'An unexpected error occurred. Please try again.';
@@ -95,7 +100,7 @@ export default function SignupPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-2xl">Sign Up</CardTitle>
-          <CardDescription>Enter your information to create an account and start your 30-day free trial.</CardDescription>
+          <CardDescription>Create your account, then verify your email to start your {TRIAL_DAYS}-day free trial.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>

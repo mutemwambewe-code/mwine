@@ -27,7 +27,7 @@ firebase deploy --only firestore:rules
 
 ## Architecture
 
-**Client side.** Pages are client components. `ClientProviders` wraps every route, including `/login` and `/signup`, in the Firebase, subscription, property, tenant, template, message log and utility providers, then in `AppLayout`. `AppLayout` sends signed-out visitors to `/login` and gated users to `/billing`. Any new public page must be exempted there or it will redirect. `/` redirects to `/dashboard` or `/signup`, so there is no landing page in this app.
+**Client side.** Pages are client components. `ClientProviders` wraps every route, including `/login` and `/signup`, in the Firebase, subscription, property, tenant, template, message log and utility providers, then in `AppLayout`. `AppLayout` sends signed-out visitors to `/login` and gated users to `/billing`. Any new public page must be exempted there or it will redirect. `/` is the public landing page, which sends signed-in users to `/dashboard`.
 
 **Data.** Almost everything is under `users/{uid}/...` (properties, tenants, invoices, messagelogs, templates, utilitybills, leases, maintenance_tickets, vendors, tax_returns, payments, subscriptions). Providers in `src/components/*/*-provider.tsx` read and write these directly with the Firebase client SDK, so `firestore.rules` is the real access control. The top-level `payments` collection is server-only and has no rule, so clients are denied.
 
@@ -39,7 +39,15 @@ firebase deploy --only firestore:rules
 
 **Subscriptions.** `hasActiveAccess` in `src/lib/subscription-access.ts` is the one access rule, used by both `useSubscription` and the server. It includes a 3 day grace period after `current_period_end`. An `ACTIVE` user with no end date counts as granted by hand and does not expire. Only the server may write role and subscription fields, which the rules enforce.
 
-**Payments.** The client calls `/api/payments/initiate`, which creates a `payments/{reference}` record with a server-generated reference. The Lenco widget collects the payment. Then `/api/payments/verify` (polled by the client) and `/api/lenco/webhook` (called by Lenco) both go through `activateSubscriptionForPayment` in `src/lib/subscription-activation.ts`, a transaction that activates each payment once and rejects underpayment. Client-sent amounts are never trusted. `MIN_SUBSCRIPTION_AMOUNT_ZMW` is a temporary floor: the UI shows K350 on `/billing` and K150 in Settings until portfolio-based pricing replaces both.
+**Payments.** The client calls `/api/payments/initiate`, which creates a `payments/{reference}` record with a server-generated reference. The Lenco widget collects the payment. Then `/api/payments/verify` (polled by the client) and `/api/lenco/webhook` (called by Lenco) both go through `activateSubscriptionForPayment` in `src/lib/subscription-activation.ts`, a transaction that activates each payment once and rejects underpayment. Client-sent amounts are never trusted.
+
+**Pricing.** `src/lib/pricing.ts` is the only source of prices. `/api/payments/initiate` quotes from the real unit count in the account, and `activateSubscriptionForPayment` checks the paid amount against that quote. SMS and email allowances are enforced by `reserveUsage` in `src/lib/usage.ts`, which also blocks sending when an account has more units than it paid for. The `billing_profiles`, `usage`, `trial_grants`, `zra_connections`, `zra_device_claims` and `smart_invoices` collections have no rules, so only the server can reach them.
+
+**Trial.** New accounts stay `INACTIVE` until `/verify-email` calls `/api/subscription/trial`, which requires a verified email and allows one trial per account.
+
+**Tax.** `src/lib/zra/rental-tax.ts` holds the rental tax rates and is the first thing to update after a Budget. ZRA has no public filing API, so landlords file on TaxOnline and record the reference in `users/{uid}/tax_returns`. Smart Invoice stays switched off until `ZRA_VSDC_BASE_URL` is set. See `docs/zra-smart-invoice.md`.
+
+**Owner access.** `role: 'ADMIN'` gives free, unlimited access. `node scripts/grant-owner.mjs` lists admins, and passing a verified email makes that account the only one.
 
 **Webhooks.**
 - `/api/lenco/webhook` verifies `X-Lenco-Signature` over the raw body. Read it with `req.text()` before parsing.
@@ -56,7 +64,7 @@ firebase deploy --only firestore:rules
 
 ## Environment variables
 
-Set on Vercel, and in `.env.local` for local work: `FIREBASE_SERVICE_ACCOUNT_KEY`, `LENCO_SECRET_KEY`, `LENCO_WEBHOOK_SIGNATURE_KEY`, `LENCO_IS_SANDBOX`, `NEXT_PUBLIC_LENCO_PUBLIC_KEY`, `NEXT_PUBLIC_LENCO_IS_SANDBOX`, `AFRICASTALKING_API_KEY`, `AFRICASTALKING_USERNAME`, `AFRICASTALKING_SENDER_ID`, `AFRICASTALKING_WEBHOOK_TOKEN`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NEXT_PUBLIC_APP_URL`.
+Set on Vercel, and in `.env.local` for local work: `FIREBASE_SERVICE_ACCOUNT_KEY`, `LENCO_SECRET_KEY`, `LENCO_WEBHOOK_SIGNATURE_KEY`, `LENCO_IS_SANDBOX`, `NEXT_PUBLIC_LENCO_PUBLIC_KEY`, `NEXT_PUBLIC_LENCO_IS_SANDBOX`, `AFRICASTALKING_API_KEY`, `AFRICASTALKING_USERNAME`, `AFRICASTALKING_SENDER_ID`, `AFRICASTALKING_WEBHOOK_TOKEN`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NEXT_PUBLIC_APP_URL`. Optional: `ZRA_VSDC_BASE_URL` and `ZRA_VSDC_PROXY_TOKEN`.
 
 ## Security
 

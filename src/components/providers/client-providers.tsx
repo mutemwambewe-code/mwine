@@ -14,6 +14,20 @@ import { InstallPrompt } from '../pwa/install-prompt';
 import { UtilityProvider } from '../utilities/utility-provider';
 import { FeedbackPrompt } from '../feedback/feedback-prompt';
 import { SubscriptionProvider } from '@/hooks/use-subscription';
+import { usePathname } from 'next/navigation';
+
+/** Prompts meant for people using the app, not for visitors on the landing page. */
+function AppPrompts() {
+  const pathname = usePathname();
+  if (pathname === '/') return null;
+
+  return (
+    <>
+      <InstallPrompt />
+      <FeedbackPrompt />
+    </>
+  );
+}
 
 export function ClientProviders({ children }: { children: React.ReactNode }) {
   return (
@@ -29,8 +43,7 @@ export function ClientProviders({ children }: { children: React.ReactNode }) {
                       <AppLayout>
                         <>
                           {children}
-                          <InstallPrompt />
-                          <FeedbackPrompt />
+                          <AppPrompts />
                         </>
                       </AppLayout>
                     </UtilityProvider>

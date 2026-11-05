@@ -1,13 +1,15 @@
 import type { Firestore } from 'firebase-admin/firestore';
+import { parsePlan, toNgwee } from '@/lib/pricing';
+import { billingProfileRef } from '@/lib/usage';
+
+const MONTHLY_DAYS = 30;
+const YEARLY_DAYS = 365;
 
 /**
- * Lowest amount that may activate a subscription. This is a floor, not a price:
- * the app currently charges K350 on /billing and K150 in the Settings paywall,
- * so it matches the lower of the two until those are reconciled.
+ * Payment records from before server-side quotes have no plan, and their amount
+ * was chosen by the client, so they must still meet the old minimum price.
  */
-export const MIN_SUBSCRIPTION_AMOUNT_ZMW = 150;
-
-const SUBSCRIPTION_DAYS = 30;
+const LEGACY_MIN_AMOUNT_ZMW = 150;
 
 export type ActivationOutcome =
     | 'activated'
@@ -22,11 +24,15 @@ export type ConfirmedPayment = {
     providerId?: string | null;
 };
 
-export function isSufficientPayment(payment: ConfirmedPayment): boolean {
-    const amount = Number(payment.amount);
+/** Compares, in ngwee, what Lenco confirmed with the amount quoted at initiation. */
+export function isSufficientPayment(payment: ConfirmedPayment, quotedAmount: unknown, hasPlan: boolean): boolean {
+    const paid = toNgwee(Number(payment.amount));
+    const quoted = toNgwee(hasPlan ? Number(quotedAmount) : Math.max(Number(quotedAmount), LEGACY_MIN_AMOUNT_ZMW));
     return (
-        Number.isFinite(amount) &&
-        amount >= MIN_SUBSCRIPTION_AMOUNT_ZMW &&
+        Number.isFinite(paid) &&
+        Number.isFinite(quoted) &&
+        quoted > 0 &&
+        paid >= quoted &&
         payment.currency === 'ZMW'
     );
 }
@@ -58,7 +64,9 @@ export async function activateSubscriptionForPayment(
         const now = new Date();
         const nowIso = now.toISOString();
 
-        if (!isSufficientPayment(payment)) {
+        const plan = parsePlan(record?.plan);
+
+        if (!isSufficientPayment(payment, record?.amount, plan !== null)) {
             tx.update(paymentRef, {
                 status: 'rejected',
                 error: 'Paid amount or currency does not match the subscription price',
@@ -72,11 +80,14 @@ export async function activateSubscriptionForPayment(
         const userId = record?.userId;
         if (!userId || userId === 'unknown') return 'no_user';
 
-        const endDate = new Date(now);
-        endDate.setDate(endDate.getDate() + SUBSCRIPTION_DAYS);
-        const endIso = endDate.toISOString();
-
         const userRef = db.collection('users').doc(userId);
+        const user = await tx.get(userRef);
+
+        // Paying early adds to the time left, so nobody loses days they paid for.
+        const currentEnd = new Date(user.data()?.current_period_end ?? 0);
+        const endDate = currentEnd > now ? currentEnd : new Date(now);
+        endDate.setDate(endDate.getDate() + (plan?.cycle === 'yearly' ? YEARLY_DAYS : MONTHLY_DAYS));
+        const endIso = endDate.toISOString();
 
         tx.update(paymentRef, {
             status: 'successful',
@@ -89,15 +100,19 @@ export async function activateSubscriptionForPayment(
             {
                 subscription_status: 'ACTIVE',
                 subscriptionStatus: 'ACTIVE',
+                plan: plan?.cycle ?? 'monthly',
                 current_period_end: endIso,
                 subscriptionEndDate: endIso,
                 updatedAt: nowIso,
             },
             { merge: true }
         );
+        if (plan) {
+            tx.set(billingProfileRef(db, userId), { ...plan, updatedAt: nowIso });
+        }
         tx.set(userRef.collection('subscriptions').doc(), {
             status: 'active',
-            plan: 'pro',
+            plan: plan?.cycle ?? 'monthly',
             currentPeriodStart: nowIso,
             currentPeriodEnd: endIso,
             providerId: payment.providerId ?? null,

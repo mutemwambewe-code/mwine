@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getUidFromRequest } from '@/lib/server-auth';
-import { MIN_SUBSCRIPTION_AMOUNT_ZMW } from '@/lib/subscription-activation';
+import { parsePlan, planKey, quotePlan } from '@/lib/pricing';
+import { countUserUnits } from '@/lib/usage';
 
 const IS_SANDBOX = process.env.LENCO_IS_SANDBOX === 'true';
 const LENCO_BASE_URL = IS_SANDBOX
@@ -43,18 +44,24 @@ export async function POST(req: NextRequest) {
         const adminDb = getAdminDb();
         const body = await req.json();
 
-        const amount = Number(body.amount);
+        const selection = parsePlan(body.plan);
         const mobileNumber = String(body.mobileNumber || '');
         const provider = String(body.provider || '');
 
-        if (!amount || amount < MIN_SUBSCRIPTION_AMOUNT_ZMW)
-            return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
+        if (!selection)
+            return NextResponse.json({ error: 'Please choose a valid plan.' }, { status: 400 });
 
         if (!validateZambianNumber(mobileNumber))
             return NextResponse.json({ error: 'Invalid Zambian mobile number' }, { status: 400 });
 
         if (!provider)
             return NextResponse.json({ error: 'Provider required' }, { status: 400 });
+
+        // The price always comes from the server, using the units in the account.
+        // A client cannot set its own amount or report fewer units than it has.
+        const plan = { ...selection, units: Math.max(1, await countUserUnits(adminDb, userId)) };
+        const amount = quotePlan(plan).amountDue;
+        const selectedPlanKey = planKey(plan);
 
         // 1. Check for existing UNEXPIRED pending transaction for this user
         // We look for 'pending' or 'initiated' or 'awaiting_user_action'
@@ -78,12 +85,13 @@ export async function POST(req: NextRequest) {
             const now = new Date();
             const diffMins = (now.getTime() - createdAt.getTime()) / (1000 * 60);
 
-            if (diffMins < EXPIRY_MINUTES) {
+            if (diffMins < EXPIRY_MINUTES && existing.planKey === selectedPlanKey) {
                 console.log(`[Initiate] IDEMPOTENCY: Reusing active transaction ${existing.reference} for user ${userId}`);
                 return NextResponse.json({
                     status: existing.status,
                     message: 'Existing payment session found',
                     reference: existing.reference,
+                    amount,
                     reused: true
                 });
             } else {
@@ -103,6 +111,8 @@ export async function POST(req: NextRequest) {
             await paymentDocRef.set({
                 userId,
                 amount,
+                plan,
+                planKey: selectedPlanKey,
                 currency: 'ZMW',
                 mobileNumber,
                 provider: provider,
@@ -126,6 +136,7 @@ export async function POST(req: NextRequest) {
             status: 'initiated',
             message: 'Payment session created',
             reference: reference,
+            amount,
             reused: false
         });
 

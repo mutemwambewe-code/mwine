@@ -153,15 +153,23 @@ export type Vendor = {
 
 export type TaxReturn = {
   id: string;
-  userId: string;
-  period: string; // e.g., "10-2023"
+  period: string; // e.g., "2026-10"
   grossRent: number;
-  expenses: number;
-  taxableIncome: number;
   taxDue: number;
-  status: 'draft' | 'filed';
-  filedDate?: string;
-  receiptUrl?: string;
+  vatDue: number;
+  status: 'filed';
+  filedDate: string;
+  reference: string;
+};
+
+export type SmartInvoiceRecord = {
+  uid: string;
+  invoiceId: string;
+  status: 'pending' | 'issued' | 'failed' | 'credited';
+  cisInvcNo: string;
+  totalAmount?: number;
+  error?: string | null;
+  receipt?: { rcptNo: number; rcptSign: string; sdcId: string; mrcNo: string; qrCodeUrl: string };
 };
 
 export type UtilityBill = {
@@ -188,4 +196,6 @@ export interface UserProfile {
   subscription_status: 'TRIAL' | 'ACTIVE' | 'INACTIVE' | 'CANCELED' | 'PAST_DUE' | null;
   plan: 'monthly' | 'yearly' | null;
   current_period_end: string | null;
+  tax_tpin?: string;
+  vat_registered?: boolean;
 }

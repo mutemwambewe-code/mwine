@@ -51,6 +51,14 @@ export async function sendSmsMessage(to: string | string[], message: string): Pr
       message,
       from: senderId || undefined,
     });
+
+    // Africa's Talking resolves the request even when a recipient was rejected.
+    const recipient = response?.SMSMessageData?.Recipients?.[0];
+    if (recipient?.status !== 'Success') {
+      console.error('SMS was not accepted:', recipient?.status ?? response?.SMSMessageData?.Message);
+      return { success: false, message: `SMS was not sent: ${recipient?.status ?? 'no recipient accepted'}`, response };
+    }
+
     return { success: true, message: 'SMS sent successfully!', response };
   } catch (error: any) {
     console.error('Error sending SMS:', error);

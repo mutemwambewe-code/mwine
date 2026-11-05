@@ -15,6 +15,8 @@ interface SubscriptionState {
   isActive: boolean;
   isGated: boolean;
   isAdmin: boolean;
+  /** A new account that has not used its one free trial. */
+  isTrialAvailable: boolean;
 }
 
 interface SubscriptionContextType {
@@ -53,6 +55,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         isActive: false,
         isGated: false,
         isAdmin: false,
+        isTrialAvailable: false,
         trial_end_date: null,
         current_period_end: null,
       };
@@ -74,6 +77,9 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       isActive,
       isGated,
       isAdmin,
+      // Signup writes equal dates. The server moves the end date when a trial starts.
+      isTrialAvailable:
+        status === 'INACTIVE' && !userProfile.current_period_end && userProfile.trial_start_date === userProfile.trial_end_date,
       trial_end_date: userProfile.trial_end_date,
       current_period_end: userProfile.current_period_end,
     };

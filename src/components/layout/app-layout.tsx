@@ -18,6 +18,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/communication': 'Communication Center',
   '/reports': 'Reports',
   '/utilities': 'Utility Management',
+  '/tax': 'Rental Tax',
   '/inventory': 'Inventory Management',
   '/calendar': 'Calendar',
 };
@@ -28,7 +29,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { subscription, isLoading: isSubscriptionLoading } = useSubscription();
   const router = useRouter();
 
-  const isAuthPage = pathname === '/login' || pathname === '/signup';
+  const isAuthPage = ['/', '/login', '/signup', '/verify-email'].includes(pathname);
   const isBillingPage = pathname === '/billing';
 
   useEffect(() => {
@@ -40,9 +41,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }
 
     if (user && subscription.isGated && !isBillingPage && !isAuthPage) {
-      router.push('/billing');
+      router.push(subscription.isTrialAvailable ? '/verify-email' : '/billing');
     }
-  }, [isUserLoading, isSubscriptionLoading, user, isAuthPage, isBillingPage, subscription.isGated, router]);
+  }, [isUserLoading, isSubscriptionLoading, user, isAuthPage, isBillingPage, subscription.isGated, subscription.isTrialAvailable, router]);
 
   // Extract page title based on pathname mapping
   let pageTitle = PAGE_TITLES[pathname] || '';

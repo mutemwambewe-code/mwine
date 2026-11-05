@@ -2,7 +2,9 @@
 
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getSubscribedUid } from '@/lib/server-auth';
+import { smsParts } from '@/lib/pricing';
 import { sendSmsMessage, type SmsResult } from '@/lib/sms';
+import { reserveUsage } from '@/lib/usage';
 
 const MAX_MESSAGE_LENGTH = 1600;
 
@@ -32,5 +34,12 @@ export async function sendTenantSms(idToken: string, tenantId: string, message: 
     return { success: false, message: 'Tenant not found.' };
   }
 
-  return sendSmsMessage([phone], message);
+  const reservation = await reserveUsage(uid, 'sms', smsParts(message));
+  if (!reservation.allowed) {
+    return { success: false, message: reservation.message };
+  }
+
+  const result = await sendSmsMessage([phone], message);
+  if (!result.success) await reservation.release();
+  return result;
 }
