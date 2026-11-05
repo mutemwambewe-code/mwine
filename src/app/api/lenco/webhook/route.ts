@@ -1,21 +1,24 @@
 import { NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { isValidLencoSignature } from '@/lib/lenco';
+import { getLencoWebhookKeys, isValidLencoSignature } from '@/lib/lenco';
 import { activateSubscriptionForPayment } from '@/lib/subscription-activation';
 
 export async function POST(req: NextRequest) {
     try {
         const rawBody = await req.text();
         const signature = req.headers.get('x-lenco-signature');
-        const secretKey = process.env.LENCO_SECRET_KEY;
+        const signingKeys = getLencoWebhookKeys({
+            LENCO_WEBHOOK_SIGNATURE_KEY: process.env.LENCO_WEBHOOK_SIGNATURE_KEY,
+            LENCO_SECRET_KEY: process.env.LENCO_SECRET_KEY,
+        });
 
-        if (!secretKey) {
-            console.error('[Webhook] LENCO_SECRET_KEY not set');
+        if (signingKeys.length === 0) {
+            console.error('[Webhook] No Lenco signing key is configured');
             return new Response('Configuration Error', { status: 500 });
         }
 
         // 1. Verify Signature
-        if (!isValidLencoSignature(rawBody, signature, secretKey)) {
+        if (!isValidLencoSignature(rawBody, signature, signingKeys)) {
             console.warn('[Webhook] Invalid signature');
             return new Response('Invalid Signature', { status: 401 });
         }

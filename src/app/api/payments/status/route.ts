@@ -1,18 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getUidFromRequest } from '@/lib/server-auth';
 
 export async function GET(req: NextRequest) {
-    const searchParams = req.nextUrl.searchParams;
-    const userId = searchParams.get('userId');
+    const userId = await getUidFromRequest(req);
 
-    if (!userId || userId === 'undefined') {
-        console.warn('[Status API] Invalid userId provided:', userId);
-        return NextResponse.json({ status: 'none', message: 'User ID required' });
+    if (!userId) {
+        return NextResponse.json({ status: 'none', message: 'Please sign in again.' }, { status: 401 });
     }
 
     try {
         const adminDb = getAdminDb();
-        console.log('[Status API] Checking status for user:', userId);
         const pendingQuery = await adminDb.collection('payments')
             .where('userId', '==', userId)
             .where('status', '==', 'pending')
@@ -20,7 +18,6 @@ export async function GET(req: NextRequest) {
             .get();
 
         if (pendingQuery.empty) {
-            console.log('[Status API] No pending payments for user:', userId);
             return NextResponse.json({ status: 'none' });
         }
 
@@ -60,9 +57,6 @@ export async function GET(req: NextRequest) {
 
     } catch (error: any) {
         console.error('[Status API] Error:', error);
-        return NextResponse.json({
-            error: 'Failed to check status',
-            details: error.message
-        }, { status: 500 });
+        return NextResponse.json({ error: 'Failed to check status' }, { status: 500 });
     }
 }

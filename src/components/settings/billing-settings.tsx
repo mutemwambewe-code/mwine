@@ -54,9 +54,9 @@ export function BillingSettings() {
                             <p className="font-medium">Current Plan</p>
                             <div className="flex items-center gap-2">
                                 <span className="text-2xl font-bold">
-                                    {subscription.status === 'ACTIVE' ? 'Assetta Pro' : 'Free Trial'}
+                                    {subscription.isActive ? 'Assetta Pro' : 'Free Trial'}
                                 </span>
-                                {subscription.status === 'ACTIVE' || isAdmin ? (
+                                {subscription.isActive ? (
                                     <Badge className="bg-green-600">Active {isAdmin ? '(Admin)' : ''}</Badge>
                                 ) : isTrialing ? (
                                     <Badge variant="secondary" className="bg-blue-100 text-blue-700">{trialDaysLeft} Days Left</Badge>
@@ -71,7 +71,7 @@ export function BillingSettings() {
                         </div>
                     </div>
 
-                    {subscription.status !== 'ACTIVE' && !isAdmin ? (
+                    {!subscription.isActive ? (
                         <div className="bg-yellow-50 border-yellow-200 border p-4 rounded-md text-sm text-yellow-800">
                             <p className="font-semibold mb-1">Upgrade to Pro</p>
                             <p>Unlock unlimited properties, ZRA Tax Hub, and Lease Generation.</p>

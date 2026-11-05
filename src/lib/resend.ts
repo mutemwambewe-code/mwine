@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import type { Invoice } from '@/lib/types';
 import { format } from 'date-fns';
+import { escapeHtml } from '@/lib/html';
 
 let resendClient: Resend | null = null;
 
@@ -127,8 +128,10 @@ export interface InvoiceEmailPayload {
 }
 
 export function generateInvoiceEmailHTML(invoice: Invoice, tenantEmail: string, customNotes?: string): string {
-  const { tenantName, propertyName, issueDate, dueDate, items, totalAmount, notes } = invoice;
-  const displayNotes = customNotes || notes;
+  const { issueDate, dueDate, items, totalAmount } = invoice;
+  const tenantName = escapeHtml(invoice.tenantName);
+  const propertyName = escapeHtml(invoice.propertyName);
+  const displayNotes = escapeHtml(customNotes || invoice.notes);
   const formattedIssue = issueDate ? format(new Date(issueDate), 'PPP') : format(new Date(), 'PPP');
   const formattedDue = dueDate ? format(new Date(dueDate), 'PPP') : 'Upon receipt';
 
@@ -275,7 +278,7 @@ export function generateInvoiceEmailHTML(invoice: Invoice, tenantEmail: string, 
             <div class="meta-col">
               <div class="meta-label">Billed To</div>
               <div class="meta-value">${tenantName}</div>
-              <div style="font-size:13px; color:#64748b; margin-top:2px;">${tenantEmail}</div>
+              <div style="font-size:13px; color:#64748b; margin-top:2px;">${escapeHtml(tenantEmail)}</div>
               <div style="font-size:13px; color:#64748b;">${propertyName}</div>
             </div>
             <div class="meta-col" style="text-align: right;">
@@ -295,7 +298,7 @@ export function generateInvoiceEmailHTML(invoice: Invoice, tenantEmail: string, 
             <tbody>
               ${items.map(item => `
                 <tr>
-                  <td>${item.description}</td>
+                  <td>${escapeHtml(item.description)}</td>
                   <td class="amount-col">ZMW ${Number(item.amount || 0).toLocaleString()}</td>
                 </tr>
               `).join('')}

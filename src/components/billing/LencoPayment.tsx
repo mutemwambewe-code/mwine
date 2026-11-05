@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useUser } from '@/firebase/provider';
 import { Loader2 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { authHeaders } from '@/lib/auth-headers';
 import { useRouter } from 'next/navigation';
 
 interface LencoPaymentProps {
@@ -85,7 +86,7 @@ export function LencoPayment({
     const checkStatus = async () => {
         if (!user?.uid) return;
         try {
-            const res = await fetch(`/api/payments/status?userId=${user.uid}`);
+            const res = await fetch('/api/payments/status', { headers: await authHeaders(user) });
             if (res.ok) {
                 const data = await res.json();
                 if (data.status === 'pending' || data.status === 'initiated') {
@@ -128,13 +129,11 @@ export function LencoPayment({
             // 1. CREATE TRANSACTION IN DB
             const initRes = await fetch('/api/payments/initiate', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...(await authHeaders(user)) },
                 body: JSON.stringify({
                     amount,
                     mobileNumber: phone || "0970000000",
-                    provider: "MTN",
-                    reference: currentReference,
-                    userId: user?.uid
+                    provider: "MTN"
                 })
             });
 
@@ -194,7 +193,7 @@ export function LencoPayment({
     const verifyPayment = async (ref: string) => {
         setStatus('verifying');
         try {
-            const res = await fetch(`/api/payments/verify?reference=${ref}`);
+            const res = await fetch(`/api/payments/verify?reference=${encodeURIComponent(ref)}`, { headers: await authHeaders(user) });
             const data = await res.json();
 
             if (res.ok && data.success) {

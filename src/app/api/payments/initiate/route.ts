@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getUidFromRequest } from '@/lib/server-auth';
 import { MIN_SUBSCRIPTION_AMOUNT_ZMW } from '@/lib/subscription-activation';
 
 const IS_SANDBOX = process.env.LENCO_IS_SANDBOX === 'true';
@@ -35,14 +36,16 @@ function normalizeProvider(provider: string) {
 
 export async function POST(req: NextRequest) {
     try {
+        const userId = await getUidFromRequest(req);
+        if (!userId)
+            return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
+
         const adminDb = getAdminDb();
         const body = await req.json();
-        console.log('[Initiate API] Received body:', JSON.stringify(body));
 
         const amount = Number(body.amount);
         const mobileNumber = String(body.mobileNumber || '');
         const provider = String(body.provider || '');
-        const userId = body.userId || 'unknown'; // Support passing userId directly
 
         if (!amount || amount < MIN_SUBSCRIPTION_AMOUNT_ZMW)
             return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
@@ -136,9 +139,6 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        return NextResponse.json(
-            { error: 'Internal server error', details: error.message },
-            { status: 500 }
-        );
+        return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

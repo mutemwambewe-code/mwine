@@ -14,7 +14,7 @@ function getAdminApp() {
         try {
             const fs = require('fs');
             const path = require('path');
-            const envFiles = ['.env.local', '.env', '.env.example'];
+            const envFiles = ['.env.local', '.env'];
             for (const envFile of envFiles) {
                 const filePath = path.resolve(process.cwd(), envFile);
                 if (fs.existsSync(filePath)) {

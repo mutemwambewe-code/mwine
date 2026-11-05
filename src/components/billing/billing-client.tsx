@@ -81,8 +81,7 @@ export function BillingClient() {
     return <div>Loading billing information...</div>;
   }
 
-  const isTrial = subscription.status === 'TRIAL';
-  const isActive = subscription.status === 'ACTIVE';
+  const { isTrial, isActive } = subscription;
 
   return (
     <div className="space-y-8">

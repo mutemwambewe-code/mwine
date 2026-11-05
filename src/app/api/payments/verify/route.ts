@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getUidFromRequest } from '@/lib/server-auth';
 import { activateSubscriptionForPayment } from '@/lib/subscription-activation';
 
 export async function GET(req: NextRequest) {
@@ -10,16 +11,25 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ success: false, message: 'Missing reference' }, { status: 400 });
     }
 
+    const uid = await getUidFromRequest(req);
+    if (!uid) {
+        return NextResponse.json({ success: false, message: 'Please sign in again.' }, { status: 401 });
+    }
+
     const adminDb = getAdminDb();
+    let ownsPayment = false;
     try {
         const paymentDocRef = adminDb.collection('payments').doc(reference);
         const paymentDoc = await paymentDocRef.get();
 
-        if (!paymentDoc.exists) {
+        const currentData = paymentDoc.data();
+
+        // Someone else's payment is reported the same way as one that does not exist.
+        if (!paymentDoc.exists || currentData?.userId !== uid) {
             return NextResponse.json({ success: false, message: 'Transaction record not found' }, { status: 404 });
         }
 
-        const currentData = paymentDoc.data();
+        ownsPayment = true;
 
         // Each payment activates once. Repeat calls report success but change nothing.
         if (currentData?.activatedAt) {
@@ -103,7 +113,7 @@ export async function GET(req: NextRequest) {
         console.error('Verification error:', error);
 
         // Try to mark as failed if it was a verification error
-        if (reference) {
+        if (ownsPayment) {
             try {
                 await adminDb.collection('payments').doc(reference).update({
                     status: 'failed',

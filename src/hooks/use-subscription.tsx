@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, ReactNode, useEffect, useState } from 'react';
 import { useUser, useFirestore, useDoc } from '@/firebase';
 import { UserProfile } from '@/lib/types';
+import { isPaidAccessCurrent, isTrialCurrent } from '@/lib/subscription-access';
 import { doc } from 'firebase/firestore';
 
 interface SubscriptionState {
@@ -59,8 +60,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
     const status = userProfile.subscription_status;
     const isAdmin = userProfile.role === 'ADMIN';
-    const isTrial = status === 'TRIAL';
-    const isActive = status === 'ACTIVE' || isAdmin;
+    const isTrial = isTrialCurrent(userProfile);
+    const isActive = isAdmin || isPaidAccessCurrent(userProfile);
 
     // Determine if user should be gated
     // Gated if not active AND not trialing

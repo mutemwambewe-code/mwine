@@ -1,7 +1,43 @@
 'use server';
 
 import type { Invoice } from '@/lib/types';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { getResendClient, getFromEmailAddress, generateInvoiceEmailHTML, isResendConfigured, sendResendEmailWithFallback } from '@/lib/resend';
+import { getSubscribedUid } from '@/lib/server-auth';
+
+const MAX_BULK_EMAILS = 500;
+const NOT_AUTHORISED_MESSAGE = 'You can only email invoices to your own tenants, on an active subscription.';
+
+function normaliseEmail(email: unknown): string {
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
+
+/**
+ * Confirms the caller has an active subscription and that every address is the
+ * one on file for that invoice's tenant, in the caller's own account. Without
+ * this, these actions could send email from Assetta to any address.
+ */
+async function canEmailRecipients(
+  idToken: string,
+  recipients: { invoice: Invoice; tenantEmail: string }[]
+): Promise<boolean> {
+  const uid = await getSubscribedUid(idToken);
+  if (!uid) return false;
+
+  try {
+    const db = getAdminDb();
+    const tenants = db.collection('users').doc(uid).collection('tenants');
+    const snapshots = await db.getAll(...recipients.map((r) => tenants.doc(r.invoice.tenantId)));
+
+    return snapshots.every((snapshot, index) => {
+      const onFile = normaliseEmail(snapshot.data()?.email);
+      return onFile !== '' && onFile === normaliseEmail(recipients[index].tenantEmail);
+    });
+  } catch (error) {
+    console.error('[Resend Action] Recipient check failed:', error);
+    return false;
+  }
+}
 
 export interface SendEmailResponse {
   success: boolean;
@@ -31,19 +67,22 @@ export interface BulkSendEmailResponse {
  * Sends a single invoice email via Resend API
  */
 export async function sendInvoiceEmail(
+  idToken: string,
   invoice: Invoice,
   tenantEmail: string,
   customSubject?: string,
   customNotes?: string
 ): Promise<SendEmailResponse> {
-  console.log('[Resend Action] Preparing to send invoice email to:', tenantEmail);
-
   if (!tenantEmail || !tenantEmail.trim()) {
     return {
       success: false,
       message: 'Tenant email address is missing or invalid.',
       resendConfigured: isResendConfigured(),
     };
+  }
+
+  if (!(await canEmailRecipients(idToken, [{ invoice, tenantEmail }]))) {
+    return { success: false, message: NOT_AUTHORISED_MESSAGE, resendConfigured: isResendConfigured() };
   }
 
   const subject = customSubject || `Invoice #${invoice.id.slice(0, 8)} from Assetta for ${invoice.propertyName}`;
@@ -67,10 +106,9 @@ export async function sendInvoiceEmail(
  * Sends a batch/bulk set of invoice emails via Resend Batch API (resend.batch.send)
  */
 export async function sendBulkInvoiceEmails(
+  idToken: string,
   items: BulkSendEmailItem[]
 ): Promise<BulkSendEmailResponse> {
-  console.log(`[Resend Action] Starting bulk send for ${items.length} invoices via Resend Batch API.`);
-
   if (!items || items.length === 0) {
     return {
       success: false,
@@ -78,6 +116,17 @@ export async function sendBulkInvoiceEmails(
       successCount: 0,
       failCount: 0,
       message: 'No email items provided.',
+      resendConfigured: isResendConfigured(),
+    };
+  }
+
+  if (items.length > MAX_BULK_EMAILS || !(await canEmailRecipients(idToken, items))) {
+    return {
+      success: false,
+      totalCount: items.length,
+      successCount: 0,
+      failCount: items.length,
+      message: NOT_AUTHORISED_MESSAGE,
       resendConfigured: isResendConfigured(),
     };
   }

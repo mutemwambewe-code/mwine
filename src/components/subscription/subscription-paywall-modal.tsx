@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/firebase/provider';
+import { authHeaders } from '@/lib/auth-headers';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Loader2, Info } from 'lucide-react';
 
@@ -53,7 +54,7 @@ export function SubscriptionPaywallModal({ isOpen, onClose }: SubscriptionPaywal
         if (!user?.uid) return;
         setCheckingStatus(true);
         try {
-            const res = await fetch(`/api/payments/status?userId=${user.uid}`);
+            const res = await fetch('/api/payments/status', { headers: await authHeaders(user) });
             if (!res.ok) {
                 const text = await res.text();
                 console.error("[Status API] Server returned error:", res.status, text.substring(0, 100));
@@ -98,13 +99,11 @@ export function SubscriptionPaywallModal({ isOpen, onClose }: SubscriptionPaywal
             console.log("[SubscriptionPaywallModal] Initiating payment with reference:", paymentReference);
             const res = await fetch('/api/payments/initiate', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...(await authHeaders(user)) },
                 body: JSON.stringify({
                     amount: 150, // ZMW
                     mobileNumber: phone,
-                    provider: provider,
-                    reference: paymentReference,
-                    userId: user?.uid
+                    provider: provider
                 })
             });
 
@@ -177,7 +176,7 @@ export function SubscriptionPaywallModal({ isOpen, onClose }: SubscriptionPaywal
         const ref = pendingPayment?.reference || paymentReference;
         setLoading(true);
         try {
-            const res = await fetch(`/api/payments/verify?reference=${ref}`);
+            const res = await fetch(`/api/payments/verify?reference=${encodeURIComponent(ref)}`, { headers: await authHeaders(user) });
             if (!res.ok) {
                 const text = await res.text();
                 throw new Error(`Server error: ${res.status}`);
