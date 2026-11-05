@@ -1,4 +1,5 @@
 import { initializeApp, getApps, cert, getApp } from 'firebase-admin/app';
+import { getAuth, Auth } from 'firebase-admin/auth';
 import { getFirestore, Firestore, DocumentData, Query } from 'firebase-admin/firestore';
 import type { Tenant } from './types';
 
@@ -62,6 +63,11 @@ function getAdminApp() {
     } catch (error: any) {
         throw new Error(`Firebase Admin initialization failed: ${error.message}`);
     }
+}
+
+export function getAdminAuth(): Auth {
+    getAdminApp();
+    return getAuth();
 }
 
 export function getAdminDb(): Firestore {

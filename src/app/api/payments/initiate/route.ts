@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { MIN_SUBSCRIPTION_AMOUNT_ZMW } from '@/lib/subscription-activation';
 
 const IS_SANDBOX = process.env.LENCO_IS_SANDBOX === 'true';
 const LENCO_BASE_URL = IS_SANDBOX
@@ -41,10 +42,9 @@ export async function POST(req: NextRequest) {
         const amount = Number(body.amount);
         const mobileNumber = String(body.mobileNumber || '');
         const provider = String(body.provider || '');
-        let reference = body.reference;
         const userId = body.userId || 'unknown'; // Support passing userId directly
 
-        if (!amount || amount <= 0)
+        if (!amount || amount < MIN_SUBSCRIPTION_AMOUNT_ZMW)
             return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
 
         if (!validateZambianNumber(mobileNumber))
@@ -90,10 +90,9 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        // 2. Generate a fresh reference if none found
-        if (!reference || reference.includes('-manual-')) {
-            reference = generateReference(userId);
-        }
+        // 2. Always generate the reference here. Accepting one from the client
+        // would let a caller overwrite an existing payment record.
+        const reference = generateReference(userId);
 
         // 3. Log initiation intent to Firestore
         const paymentDocRef = adminDb.collection('payments').doc(reference);

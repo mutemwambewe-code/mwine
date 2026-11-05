@@ -1,13 +1,24 @@
 import { getAdminDb } from '@/lib/firebase-admin';
+import { isValidLencoSignature } from '@/lib/lenco';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(req: NextRequest) {
     try {
-        const adminDb = getAdminDb();
-        const signature = req.headers.get('x-lenco-signature') || '';
-        // Verify signature here (omitted for MVP, but should be added for production)
+        const rawBody = await req.text();
+        const signature = req.headers.get('x-lenco-signature');
+        const secretKey = process.env.LENCO_SECRET_KEY;
 
-        const event = await req.json();
+        if (!secretKey) {
+            console.error('[Lenco Webhook] LENCO_SECRET_KEY not set');
+            return NextResponse.json({ error: 'Configuration error' }, { status: 500 });
+        }
+
+        if (!isValidLencoSignature(rawBody, signature, secretKey)) {
+            return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+        }
+
+        const adminDb = getAdminDb();
+        const event = JSON.parse(rawBody);
         const { eventType, payload, id: eventId } = event;
 
         if (!eventId) {
