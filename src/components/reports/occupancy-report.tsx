@@ -6,6 +6,7 @@ import { Bar, BarChart, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } fro
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Property, Tenant } from '@/lib/types';
 import { Progress } from '@/components/ui/progress';
+import { occupiedUnitCount } from '@/lib/units';
 
 interface OccupancyReportProps {
   properties: Property[];
@@ -15,7 +16,7 @@ interface OccupancyReportProps {
 export function OccupancyReport({ properties, tenants }: OccupancyReportProps) {
   const occupancyByProperty = useMemo(() => {
     return properties.map(property => {
-      const occupied = tenants.filter(t => t.property === property.name).length;
+      const occupied = occupiedUnitCount(property, tenants);
       const rate = property.units > 0 ? (occupied / property.units) * 100 : 0;
       return {
         name: property.name,

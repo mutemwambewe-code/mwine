@@ -7,6 +7,7 @@ import type { jsPDF as jsPDFType } from 'jspdf';
 import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
 import type { Tenant, EnrichedPayment, Property, OverviewStats } from './types';
+import { occupiedUnitCount } from '@/lib/units';
 
 // Extend the jsPDF interface to include autoTable
 declare module 'jspdf' {
@@ -244,7 +245,7 @@ export const generateSummaryReportExcel = (reportData: SummaryReportData) => {
 
     // 2. Occupancy Summary
     const occupancyData = properties.map(property => {
-      const occupied = tenants.filter(t => t.property === property.name).length;
+      const occupied = occupiedUnitCount(property, tenants);
       return {
         'Property Name': property.name,
         'Total Units': property.units,

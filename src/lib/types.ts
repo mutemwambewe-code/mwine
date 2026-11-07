@@ -5,7 +5,10 @@ export type Tenant = {
   name: string;
   avatarUrl: string; // Was avatarId
   property: string;
+  /** The unit's label, kept for display. */
   unit: string;
+  /** The unit's stable ID in the property's unitList. Missing on older tenants. */
+  unitId?: string;
   phone: string;
   email: string | '';
   rentStatus: 'Paid' | 'Pending' | 'Overdue' | 'Expired';
@@ -49,13 +52,19 @@ export type EnrichedPayment = Payment & {
   unit: string;
 };
 
+/** One rentable space in a property. See src/lib/units.ts. */
+export type PropertyUnit = { id: string; label: string };
+
 export type Property = {
   id: string;
   name: string;
   location: string;
+  /** How many units the property has. Billing counts this; it equals unitList.length when unitList is set. */
   units: number;
   occupied: number;
   type: 'Shopping Complex' | 'Boarding House' | 'Residential Apartments' | 'House' | 'Other';
+  /** The named units. Missing on properties created before units had names. */
+  unitList?: PropertyUnit[];
 };
 
 export type OverviewStats = {

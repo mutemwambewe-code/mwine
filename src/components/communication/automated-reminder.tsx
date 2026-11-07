@@ -37,6 +37,7 @@ import { formatAmount, formatLongDate } from '@/lib/automation/settings';
 import { smsParts } from '@/lib/pricing';
 import Link from 'next/link';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/command';
+import { tenantInProperty } from '@/lib/units';
 
 const formSchema = z.object({
   tenantId: z.string().optional(),
@@ -112,7 +113,7 @@ export function AutomatedReminder({ message, setMessage }: AutomatedReminderProp
     if (selectedGroupId.startsWith('prop-')) {
       const propId = selectedGroupId.replace('prop-', '');
       const prop = properties.find(p => p.id === propId);
-      if (prop) return tenants.filter(t => t.property === prop.name);
+      if (prop) return tenants.filter(t => tenantInProperty(t, prop));
     }
     return [];
   };

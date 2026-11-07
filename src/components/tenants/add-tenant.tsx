@@ -33,6 +33,8 @@ import { ScrollArea } from '../ui/scroll-area';
 import { countries } from '@/lib/countries';
 import { Combobox } from '../ui/combobox';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { UnitPicker, hasNoFreeUnit } from './unit-picker';
+import { occupancyByUnit, propertyUnits, tenantInProperty } from '@/lib/units';
 
 const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -40,7 +42,8 @@ const formSchema = z.object({
   countryCode: z.string().min(1, "Country code is required."),
   phone: z.string().min(1, 'Phone number is required.'),
   property: z.string().min(1, 'Please select a property.'),
-  unit: z.string().min(1, 'Room Name/Number is required.'),
+  unit: z.string().min(1, 'Choose the unit this tenant rents.'),
+  unitId: z.string().optional(),
   rentAmount: z.coerce.number().min(1, 'Rent amount must be positive.'),
   leaseStartDate: z.date({
     required_error: 'Lease start date is required.',
@@ -152,9 +155,16 @@ export function AddTenant({ children, asChild, className }: { children?: React.R
 
   const isPropertyFull = useMemo(() => {
     if (!selectedProperty) return false;
-    const tenantsInProperty = tenants.filter(t => t.property === selectedProperty.name).length;
+    if (propertyUnits(selectedProperty)) return hasNoFreeUnit(selectedProperty, tenants);
+    const tenantsInProperty = tenants.filter((t) => tenantInProperty(t, selectedProperty)).length;
     return tenantsInProperty >= selectedProperty.units;
   }, [tenants, selectedProperty]);
+
+  // A unit belongs to one property, so changing property clears the unit.
+  useEffect(() => {
+    form.setValue('unit', '');
+    form.setValue('unitId', undefined);
+  }, [selectedPropertyName, form]);
 
   function onSubmit(values: FormData) {
     if (isPropertyFull) {
@@ -166,8 +176,11 @@ export function AddTenant({ children, asChild, className }: { children?: React.R
         return;
     }
     const phoneDigits = values.phone.replace(/\D/g, '');
+    const { unitId, ...rest } = values;
     const tenantData = {
-        ...values,
+        ...rest,
+        ...(unitId ? { unitId } : {}),
+        propertyId: selectedProperty?.id,
         phone: `${values.countryCode}${phoneDigits}`,
         email: values.email || '',
         leaseStartDate: format(values.leaseStartDate, 'yyyy-MM-dd'),
@@ -325,7 +338,10 @@ export function AddTenant({ children, asChild, className }: { children?: React.R
                             </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                            {properties.map(p => <SelectItem key={p.id} value={p.name}>{p.name} ({tenants.filter(t => t.property === p.name).length}/{p.units})</SelectItem>)}
+                            {properties.map(p => {
+                              const filled = propertyUnits(p) ? occupancyByUnit(p, tenants).size : tenants.filter((t) => tenantInProperty(t, p)).length;
+                              return <SelectItem key={p.id} value={p.name}>{p.name} ({filled}/{p.units})</SelectItem>;
+                            })}
                             </SelectContent>
                         </Select>
                         <FormMessage />
@@ -352,7 +368,7 @@ export function AddTenant({ children, asChild, className }: { children?: React.R
                         <AlertCircle className="h-4 w-4" />
                         <AlertTitle>Property Full</AlertTitle>
                         <AlertDescription>
-                            {selectedProperty.name} has reached its maximum capacity of {selectedProperty.units} tenants.
+                            Every unit in {selectedProperty.name} is occupied. Add a unit on the property&apos;s page, or move a tenant out first.
                         </AlertDescription>
                     </Alert>
                 )}
@@ -363,10 +379,17 @@ export function AddTenant({ children, asChild, className }: { children?: React.R
                     name="unit"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Room Name/ Number</FormLabel>
-                        <FormControl>
-                            <Input placeholder="e.g. A01" {...field} />
-                        </FormControl>
+                        <FormLabel>Unit</FormLabel>
+                        <UnitPicker
+                            property={selectedProperty}
+                            tenants={tenants}
+                            unitId={form.watch('unitId')}
+                            label={field.value}
+                            onChange={(unitId, label) => {
+                                form.setValue('unitId', unitId);
+                                field.onChange(label);
+                            }}
+                        />
                         <FormMessage />
                         </FormItem>
                     )}

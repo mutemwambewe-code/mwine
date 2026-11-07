@@ -65,10 +65,16 @@ firebase deploy --only firestore:rules
 
 **Rent payment details.** Landlords set their mobile money and bank details at `/settings?tab=payments`. They are stored on the profile as `rent_payment_details`, shown on every invoice, and always passed through `sanitizeRentPaymentDetails` (`src/lib/rent-payment-details.ts`). They stand in until tenants can pay rent in the app.
 
+**Units.** A property names its units in `unitList` (`[{ id, label }]`), and `units` always equals its length; the rules enforce that, because billing counts `units`. Tenants point at a unit with `unitId` and keep its label in `unit` for display. Use the helpers in `src/lib/units.ts` (`propertyUnits`, `occupancyByUnit`, `occupiedUnitCount`, `tenantInProperty`, `unitForTenant`) rather than comparing names. QR codes, maintenance reports and applications refer to units by `unitId`. Properties made before units had names have no `unitList` until the landlord runs "Set up units" on the property page.
+
+**Plan features.** `planIncludes(access, feature)` in `src/lib/pricing.ts` decides what each plan gets. Build `access` with `planAccess(profile, tier)` from `src/lib/subscription-access.ts`; the tier is in the server-only `billing_profiles`, and the browser learns its features from `/api/billing/summary`. QR codes come with Portfolio and with a current free trial (`TRIAL_FEATURES`), and admins get everything.
+
 ## Data model quirks
 
-- Tenants link to properties mainly by property name (`Tenant.property`). `propertyId` is optional, and older tenants may not have it.
-- `Property.units` is a count. There is no list of units.
+- Tenants link to properties by `propertyId`, falling back to the property name (`Tenant.property`) for older tenants. Use `tenantInProperty`. Renaming a property updates its tenants' names.
+- Older properties have only a unit count (`units`) and no `unitList`; their tenants have a free-text `unit` and no `unitId`.
+- `rent_payment_details` on the profile is written only by `saveRentPaymentDetails`, which emails the owner about every change and allows 20 changes per Lusaka day (the counter lives in the same field); the rules block the browser from writing it.
+- Tenant photos are stored in the tenant document as small data-URL thumbnails. Keep them small: every page loads every tenant.
 - `MaintenanceTicket` exists in the types and rules, but no UI uses it yet.
 - `src/dataconnect-generated` and `dataconnect/` are starter output that the app does not use.
 

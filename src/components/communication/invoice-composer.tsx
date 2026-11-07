@@ -34,6 +34,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import Image from 'next/image';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/command';
 import { Label } from '@/components/ui/label';
+import { tenantInProperty } from '@/lib/units';
 
 
 const invoiceItemSchema = z.object({
@@ -100,7 +101,7 @@ export function InvoiceComposer() {
     if (selectedGroupId.startsWith('prop-')) {
       const propId = selectedGroupId.replace('prop-', '');
       const prop = properties.find(p => p.id === propId);
-      if (prop) return tenants.filter(t => t.property === prop.name && t.email);
+      if (prop) return tenants.filter(t => tenantInProperty(t, prop) && t.email);
     }
     return [];
   };

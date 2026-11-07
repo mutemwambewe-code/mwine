@@ -52,7 +52,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         rentStatus,
         nextDueDate,
         paymentHistory: tenant.paymentHistory || [],
-        propertyId: property?.id,
+        // The stored ID wins; older tenants without one are matched by name.
+        propertyId: tenant.propertyId || property?.id,
         balance,
       }
     });

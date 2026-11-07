@@ -18,10 +18,15 @@ service cloud.firestore {
 
     /**
      * @description Checks a property's unit count is a whole number. Billing is based on it.
+     * When the property names its units, the count must match the list, so a list
+     * of 300 units can never be billed as 3.
      */
     function hasValidUnits() {
-      let units = request.resource.data.get('units', 0);
-      return units is int && units >= 0;
+      let data = request.resource.data;
+      let units = data.get('units', 0);
+      return units is int && units >= 0
+        && (!('unitList' in data)
+            || (data.unitList is list && data.unitList.size() == units && units <= 2000));
     }
 
     /**

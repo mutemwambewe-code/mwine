@@ -1,7 +1,9 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { UnitNamingFields } from './unit-naming';
+import { defaultScheme, defaultUnitPrefix, generateUnitLabels, makeUnits, type UnitScheme } from '@/lib/units';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -27,7 +29,6 @@ import { cn } from '@/lib/utils';
 const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   location: z.string().min(2, 'Location must be at least 2 characters.'),
-  units: z.coerce.number().int().min(1, 'There must be at least 1 unit.'),
   type: z.enum(['Shopping Complex', 'Boarding House', 'Residential Apartments', 'House', 'Other']),
 });
 
@@ -58,13 +59,33 @@ export function AddProperty({ children, onPropertyAdded, asChild, className }: {
     defaultValues: {
       name: '',
       location: '',
-      units: 1,
       type: 'Residential Apartments',
     },
   });
 
+  const propertyType = form.watch('type');
+  const [scheme, setScheme] = useState<UnitScheme>(() => defaultScheme('Residential Apartments', 10));
+  const [unitError, setUnitError] = useState('');
+
+  // Follow the property type with the usual word for its units ("Shop", "Room"),
+  // unless the landlord has typed their own.
+  useEffect(() => {
+    setScheme((current) => {
+      if (current.kind !== 'numbered') return current;
+      const isDefaultWord = ['Shop', 'Room', 'Flat', 'House', 'Unit', ''].includes(current.prefix.trim());
+      return isDefaultWord ? { ...current, prefix: defaultUnitPrefix(propertyType) } : current;
+    });
+  }, [propertyType]);
+
   function onSubmit(values: FormData) {
-    const newProperty = addProperty(values);
+    const labels = generateUnitLabels(scheme);
+    if (labels.length === 0) {
+      setUnitError('Add at least one unit.');
+      return;
+    }
+    setUnitError('');
+    const unitList = makeUnits(labels);
+    const newProperty = addProperty({ ...values, units: unitList.length, unitList });
     
     if (newProperty) {
         toast({
@@ -84,6 +105,7 @@ export function AddProperty({ children, onPropertyAdded, asChild, className }: {
 
     setDialogOpen(false);
     form.reset();
+    setScheme(defaultScheme('Residential Apartments', 10));
   }
 
   return (
@@ -102,7 +124,7 @@ export function AddProperty({ children, onPropertyAdded, asChild, className }: {
             <Plus className="mr-2" /> Add Property
         </button>
       )}
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle>Add New Property</DialogTitle>
           <DialogDescription>Enter the details of the new property below.</DialogDescription>
@@ -159,19 +181,14 @@ export function AddProperty({ children, onPropertyAdded, asChild, className }: {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="units"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Number of Units</FormLabel>
-                  <FormControl>
-                    <Input type="number" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Units</p>
+              <p className="text-xs text-muted-foreground">
+                Name each rentable space once. Tenants, invoices, maintenance reports and QR codes all use these names.
+              </p>
+              <UnitNamingFields scheme={scheme} onChange={setScheme} defaultPrefix={defaultUnitPrefix(propertyType)} idPrefix="add-units" />
+              {unitError && <p className="text-sm font-medium text-destructive">{unitError}</p>}
+            </div>
             <DialogFooter>
               <Button type="submit" disabled={!isInitialized}>
                 {!isInitialized && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
