@@ -50,6 +50,11 @@ export async function POST(req: NextRequest) {
             });
             console.log(`[Webhook] Payment ${reference}: ${outcome}`);
         } else if (event === 'collection.failed') {
+            // Events can arrive out of order: never mark a paid payment as failed.
+            const existing = paymentDoc.data();
+            if (existing?.activatedAt || existing?.status === 'successful') {
+                return new Response('OK', { status: 200 });
+            }
             await paymentDocRef.update({
                 status: 'failed',
                 error: data.reasonForFailure || 'Payment failed',

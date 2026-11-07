@@ -58,7 +58,13 @@ export async function GET(req: NextRequest) {
             }
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+
+        // Lenco has no collection under this reference: the payment window was
+        // closed before any details were submitted, so there is nothing to wait for.
+        if (response.status === 404) {
+            return NextResponse.json({ success: false, status: 'not_started', message: 'No payment was started.' });
+        }
 
         if (!response.ok) {
             console.error('[Verify API] Lenco fetch failed:', data);
@@ -100,13 +106,18 @@ export async function GET(req: NextRequest) {
         await paymentDocRef.update({
             status: nextStatus,
             providerReference: paymentData?.id || null,
+            ...(lencoStatus === 'failed' && paymentData?.reasonForFailure
+                ? { error: String(paymentData.reasonForFailure) }
+                : {}),
             updatedAt: new Date().toISOString()
         });
 
         return NextResponse.json({
             success: false,
             status: nextStatus,
-            message: `Payment is ${nextStatus}. Please complete the prompt on your phone.`
+            message: nextStatus === 'failed'
+                ? 'This payment was not completed.'
+                : 'Waiting for confirmation from your mobile money provider.'
         });
 
     } catch (error) {

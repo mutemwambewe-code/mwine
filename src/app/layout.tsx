@@ -4,6 +4,7 @@ import { ClientProviders } from '@/components/providers/client-providers';
 import { AppLogo } from '@/components/layout/app-logo';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
 import Script from 'next/script';
+import { getLencoScriptUrl } from '@/lib/lenco-sdk';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://assetta.site'),
@@ -17,10 +18,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const isSandbox = process.env.NEXT_PUBLIC_LENCO_IS_SANDBOX === 'true';
-  const lencoUrl = isSandbox
-    ? "https://sandbox.lenco.co/js/v1/inline.js"
-    : "https://pay.lenco.co/js/v1/inline.js";
+  const lencoUrl = getLencoScriptUrl();
 
   return (
     <html lang="en" suppressHydrationWarning>

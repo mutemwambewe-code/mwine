@@ -10,7 +10,6 @@ const LENCO_BASE_URL = IS_SANDBOX
     ? 'https://sandbox.lenco.co/access/v2/collections/mobile-money'
     : 'https://api.lenco.co/access/v2/collections/mobile-money';
 const TIMEOUT_MS = 20000;
-const EXPIRY_MINUTES = 15;
 
 function generateReference(userId?: string) {
     const timestamp = Math.floor(Date.now() / 1000);
@@ -79,26 +78,14 @@ export async function POST(req: NextRequest) {
             console.error('[Initiate API] Firestore query failed:', dbError);
         }
 
+        // Every attempt gets a fresh reference. Reusing one that Lenco already saw
+        // (cancelled or declined on the phone) brought the old attempt back. An old
+        // attempt that is later paid still activates through the webhook, because
+        // activation does not depend on this status.
         if (activeQuery && !activeQuery.empty) {
             const existing = activeQuery.docs[0].data();
-            const createdAt = new Date(existing.createdAt);
-            const now = new Date();
-            const diffMins = (now.getTime() - createdAt.getTime()) / (1000 * 60);
-
-            if (diffMins < EXPIRY_MINUTES && existing.planKey === selectedPlanKey) {
-                console.log(`[Initiate] IDEMPOTENCY: Reusing active transaction ${existing.reference} for user ${userId}`);
-                return NextResponse.json({
-                    status: existing.status,
-                    message: 'Existing payment session found',
-                    reference: existing.reference,
-                    amount,
-                    reused: true
-                });
-            } else {
-                // Expire the old one
-                console.log(`[Initiate] Expiring old transaction ${existing.reference}`);
-                await activeQuery.docs[0].ref.update({ status: 'expired', updatedAt: new Date().toISOString() });
-            }
+            console.log(`[Initiate] Superseding earlier attempt ${existing.reference}`);
+            await activeQuery.docs[0].ref.update({ status: 'expired', updatedAt: new Date().toISOString() });
         }
 
         // 2. Always generate the reference here. Accepting one from the client
