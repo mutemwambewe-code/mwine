@@ -41,7 +41,11 @@ firebase deploy --only firestore:rules
 
 **Payments.** The client calls `/api/payments/initiate`, which creates a `payments/{reference}` record with a server-generated reference. The Lenco widget collects the payment. Then `/api/payments/verify` (polled by the client) and `/api/lenco/webhook` (called by Lenco) both go through `activateSubscriptionForPayment` in `src/lib/subscription-activation.ts`, a transaction that activates each payment once and rejects underpayment. Client-sent amounts are never trusted.
 
-**Pricing.** `src/lib/pricing.ts` is the only source of prices. `/api/payments/initiate` quotes from the real unit count in the account, and `activateSubscriptionForPayment` checks the paid amount against that quote. SMS and email allowances are enforced by `reserveUsage` in `src/lib/usage.ts`, which also blocks sending when an account has more units than it paid for. The `billing_profiles`, `usage`, `trial_grants`, `zra_connections`, `zra_device_claims` and `smart_invoices` collections have no rules, so only the server can reach them.
+**Pricing.** `src/lib/pricing.ts` is the only source of prices. `/api/payments/initiate` quotes from the real unit count in the account, and `activateSubscriptionForPayment` checks the paid amount against that quote. SMS and email allowances are enforced by `reserveUsage` in `src/lib/usage.ts`, which also blocks sending when an account has more units than it paid for. The `billing_profiles`, `usage`, `trial_grants`, `zra_connections`, `zra_device_claims`, `smart_invoices`, `automation_settings`, `automation_sends` and `sms_messages` collections have no rules, so only the server can reach them.
+
+**Rent maths.** `calculateRentDetails` in `src/lib/rent.ts` is the one rule for due dates and balances, used by the tenant provider and the server. Rent falls due monthly on the lease start day, with a 7 day grace period before it is overdue. The `rentStatus`, `nextDueDate` and `balance` stored on tenant documents go stale, so always recalculate.
+
+**Automations.** Vercel Cron calls `/api/cron/automations` twice each morning (`vercel.json`), with `Authorization: Bearer $CRON_SECRET`. `runDailyAutomations` in `src/lib/automation/runner.ts` plans each tenant's messages with the pure `planTenantMessages` (`planner.ts`, also used for the "Coming up" preview), claims each one in `automation_sends` with a document create so it is sent at most once, then sends through `deliverToTenant` (`deliver.ts`), which reserves usage and writes `messagelogs`. Settings are per landlord in `automation_settings`, cleaned by `sanitizeAutomationSettings` on every save and read. Everything is off until the landlord switches it on at `/automations`. Payment receipts go through the `sendPaymentReceipt` action when a payment is logged. Every SMS send records its provider id in `sms_messages`, which is how `/api/messaging/webhook` matches delivery reports to logs.
 
 **Trial.** New accounts stay `INACTIVE` until `/verify-email` calls `/api/subscription/trial`, which requires a verified email and allows one trial per account.
 
@@ -64,7 +68,7 @@ firebase deploy --only firestore:rules
 
 ## Environment variables
 
-Set on Vercel, and in `.env.local` for local work: `FIREBASE_SERVICE_ACCOUNT_KEY`, `LENCO_SECRET_KEY`, `LENCO_WEBHOOK_SIGNATURE_KEY`, `LENCO_IS_SANDBOX`, `NEXT_PUBLIC_LENCO_PUBLIC_KEY`, `NEXT_PUBLIC_LENCO_IS_SANDBOX`, `AFRICASTALKING_API_KEY`, `AFRICASTALKING_USERNAME`, `AFRICASTALKING_SENDER_ID`, `AFRICASTALKING_WEBHOOK_TOKEN`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NEXT_PUBLIC_APP_URL`. Optional: `ZRA_VSDC_BASE_URL` and `ZRA_VSDC_PROXY_TOKEN`.
+Set on Vercel, and in `.env.local` for local work: `FIREBASE_SERVICE_ACCOUNT_KEY`, `LENCO_SECRET_KEY`, `LENCO_WEBHOOK_SIGNATURE_KEY`, `LENCO_IS_SANDBOX`, `NEXT_PUBLIC_LENCO_PUBLIC_KEY`, `NEXT_PUBLIC_LENCO_IS_SANDBOX`, `AFRICASTALKING_API_KEY`, `AFRICASTALKING_USERNAME`, `AFRICASTALKING_SENDER_ID`, `AFRICASTALKING_WEBHOOK_TOKEN`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET` (without it, automations never run). Optional: `ZRA_VSDC_BASE_URL` and `ZRA_VSDC_PROXY_TOKEN`.
 
 ## Security
 

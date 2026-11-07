@@ -24,6 +24,8 @@ import type { Tenant, Payment } from '@/lib/types';
 import { format } from 'date-fns';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Info, Loader2 } from 'lucide-react';
+import { useUser } from '@/firebase';
+import { sendPaymentReceipt } from '@/app/actions/automation';
 
 const formSchema = z.object({
   amount: z.coerce.number().min(1, 'Payment amount must be positive.'),
@@ -42,6 +44,7 @@ export function LogPayment({ tenant, children }: LogPaymentProps) {
   const [open, setOpen] = useState(false);
   const { logPayment, isInitialized } = useTenants();
   const { toast } = useToast();
+  const { user } = useUser();
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -63,13 +66,25 @@ export function LogPayment({ tenant, children }: LogPaymentProps) {
     setOpen(isOpen);
   }
 
-  function onSubmit(values: FormData) {
-    logPayment(tenant.id, { ...values, status: 'completed' });
+  async function onSubmit(values: FormData) {
+    setOpen(false);
+    const payment = await logPayment(tenant.id, { ...values, status: 'completed' });
     toast({
       title: 'Payment Logged!',
       description: `Payment of ZMW ${values.amount.toLocaleString()} for ${tenant.name} has been recorded.`,
     });
-    setOpen(false);
+
+    // The server sends a receipt only if automatic receipts are switched on.
+    if (payment && user) {
+      try {
+        const receipt = await sendPaymentReceipt(await user.getIdToken(), tenant.id, payment.id);
+        if (receipt.sent) {
+          toast({ title: 'Receipt sent', description: receipt.message });
+        }
+      } catch (error) {
+        console.error('Could not send the payment receipt:', error);
+      }
+    }
   }
 
   const isAlreadyPaid = tenant.rentStatus === 'Paid';

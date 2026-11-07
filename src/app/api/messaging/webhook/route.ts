@@ -1,7 +1,7 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { findUserByPhoneNumber, addIncomingMessageToLog, updateMessageDeliveryStatus, findUserByLocalMessageId, getAdminDb } from '@/lib/firebase-admin';
+import { findUserByPhoneNumber, addIncomingMessageToLog, getAdminDb } from '@/lib/firebase-admin';
+import { findSmsLookup } from '@/lib/automation/deliver';
 import { secretsMatch } from '@/lib/server-auth';
 
 // The main handler for POST requests from Africa's Talking
@@ -16,11 +16,10 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const body = Object.fromEntries(formData.entries());
 
-    
     // Check if it's an incoming message
     if (body.from && body.text) {
       const { from, text, date, id } = body as { from: string; text: string; date: string; id: string };
-      
+
       const user = await findUserByPhoneNumber(db, from);
 
       if (user) {
@@ -30,45 +29,28 @@ export async function POST(req: NextRequest) {
       } else {
         console.warn('[Webhook] Received message from an unknown number');
       }
-    } 
+    }
     // Check if it's a delivery report
     else if (body.id && body.status) {
-      const { id, status, failureReason, networkCode, retryCount, metadata } = body as {
-        id: string; 
-        status: string; 
-        failureReason?: string; 
-        networkCode?: string;
-        retryCount?: string;
-        metadata?: string 
-      };
-      
-      const finalStatus = status === 'Failed' ? `${status}: ${failureReason}` : status;
-      
-      let localMessageId;
-       if (metadata && typeof metadata === 'string') {
-          try {
-              const jsonString = metadata.replace(/'/g, '"');
-              const parsedMeta = JSON.parse(jsonString);
-              localMessageId = parsedMeta.localMessageId;
-          } catch(e) {
-              console.warn('[Webhook] Could not parse metadata:', metadata);
-          }
-      }
+      const { id, status, failureReason } = body as { id: string; status: string; failureReason?: string };
+      const finalStatus = status === 'Failed' && failureReason ? `Failed: ${failureReason}` : status;
 
-      if (localMessageId) {
-        const user = await findUserByLocalMessageId(db, localMessageId);
-        if (user) {
-            await updateMessageDeliveryStatus(db, user.uid, localMessageId, finalStatus, id);
-            revalidatePath(`/communication`);
-            revalidatePath(`/tenants/${user.tenantId}`);
-        } else {
-            console.warn(`[Webhook] Could not find user/message for local ID: ${localMessageId}`);
-        }
+      // Every send records which account and log its provider message id belongs to.
+      const lookup = await findSmsLookup(db, String(id));
+      if (lookup) {
+        await db
+          .collection('users')
+          .doc(lookup.uid)
+          .collection('messagelogs')
+          .doc(lookup.logId)
+          .update({ status: finalStatus, providerId: String(id) })
+          .catch((error) => console.warn('[Webhook] Could not update a delivery status:', error?.message));
+        revalidatePath('/communication');
       } else {
-          console.warn(`[Webhook] Delivery report for provider ID ${id} is missing a localMessageId in its metadata. Cannot update status.`);
+        console.warn('[Webhook] Delivery report for an unknown message id.');
       }
-    } 
-    else if (body.id && !body.status){
+    }
+    else if (body.id && !body.status) {
       console.log(`[Webhook] Received an event notification for message ID: ${body.id}. Awaiting delivery report.`);
     }
     else {

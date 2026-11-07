@@ -16,6 +16,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/billing': 'Billing & Subscription',
   '/settings': 'Settings',
   '/communication': 'Communication Center',
+  '/automations': 'Automations',
   '/reports': 'Reports',
   '/utilities': 'Utility Management',
   '/tax': 'Rental Tax',

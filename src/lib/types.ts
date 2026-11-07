@@ -17,6 +17,8 @@ export type Tenant = {
   nextDueDate?: string;
   propertyId?: string; // Added propertyId
   balance?: number; // Added balance for improved rent tracking
+  /** When true, Assetta sends this tenant no automated messages. */
+  remindersPaused?: boolean;
 };
 
 export type Subscription = {
@@ -73,9 +75,15 @@ export type MessageLog = {
   tenantName: string;
   message: string;
   date: string;
-  method: 'SMS' | 'WhatsApp';
+  method: 'SMS' | 'WhatsApp' | 'Email';
   direction?: 'incoming' | 'outgoing'; // Add direction
   status?: string; // For delivery reports
+  /** 'automation' when Assetta sent it on the landlord's behalf. */
+  source?: 'manual' | 'automation';
+  /** What prompted an automated message, such as 'before_due'. */
+  kind?: string;
+  /** `${tenantId}|${key}` for automated messages, matching the planner's keys. */
+  automationKey?: string;
 }
 
 export type Template = {

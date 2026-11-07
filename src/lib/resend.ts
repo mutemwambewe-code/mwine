@@ -35,6 +35,8 @@ export interface EmailMessage {
   to: string[];
   subject: string;
   html: string;
+  /** Where replies go, such as the landlord's own address. */
+  replyTo?: string;
 }
 
 export interface EmailBatchResult {

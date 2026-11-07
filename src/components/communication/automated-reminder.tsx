@@ -32,6 +32,10 @@ import { ScrollArea } from '../ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { parseISO } from 'date-fns';
+import { formatAmount, formatLongDate } from '@/lib/automation/settings';
+import { smsParts } from '@/lib/pricing';
+import Link from 'next/link';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/command';
 
 const formSchema = z.object({
@@ -42,7 +46,7 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
-const tags = ['name', 'rent_due', 'arrears', 'due_date', 'property', 'lease_end_date'];
+const tags = ['name', 'rent_due', 'arrears', 'due_date', 'property', 'unit', 'lease_end_date'];
 
 interface AutomatedReminderProps {
   message: string;
@@ -52,17 +56,19 @@ interface AutomatedReminderProps {
 const replacePlaceholders = (message: string, tenant?: Tenant): string => {
   if (!tenant) return message;
 
-  const arrears = tenant.rentStatus === 'Overdue' ? tenant.rentAmount : 0;
-  const dueDate = new Date(); // Using today as a proxy for due date
-  dueDate.setDate(5); // Assuming due date is the 5th
+  // The tenant provider works these out from the lease and payment history.
+  const arrears = Math.max(0, tenant.balance ?? 0);
+  const dueDate = tenant.nextDueDate ? parseISO(tenant.nextDueDate) : undefined;
+  const leaseEnd = parseISO(tenant.leaseEndDate);
 
   return message
     .replace(/{{name}}/g, tenant.name)
-    .replace(/{{rent_due}}/g, tenant.rentAmount.toLocaleString())
-    .replace(/{{arrears}}/g, arrears.toLocaleString())
-    .replace(/{{due_date}}/g, dueDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }))
+    .replace(/{{rent_due}}/g, formatAmount(tenant.rentAmount))
+    .replace(/{{arrears}}/g, formatAmount(arrears))
+    .replace(/{{due_date}}/g, dueDate ? formatLongDate(dueDate) : '')
     .replace(/{{property}}/g, tenant.property)
-    .replace(/{{lease_end_date}}/g, new Date(tenant.leaseEndDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+    .replace(/{{unit}}/g, String(tenant.unit ?? ''))
+    .replace(/{{lease_end_date}}/g, Number.isNaN(leaseEnd.getTime()) ? '' : formatLongDate(leaseEnd));
 };
 
 export function AutomatedReminder({ message, setMessage }: AutomatedReminderProps) {
@@ -193,7 +199,7 @@ export function AutomatedReminder({ message, setMessage }: AutomatedReminderProp
         status: 'Sending...'
       });
 
-      const res = await sendTenantSms(idToken, tenant.id, personalizedMessage);
+      const res = await sendTenantSms(idToken, tenant.id, personalizedMessage, localMessageId);
 
       if (!res.success) {
         allSuccessful = false;
@@ -257,7 +263,10 @@ export function AutomatedReminder({ message, setMessage }: AutomatedReminderProp
         <form>
           <CardHeader>
             <CardTitle>Compose Message</CardTitle>
-            <CardDescription>Select recipients and write your message.</CardDescription>
+            <CardDescription>
+              Send a message whenever you choose. Routine rent reminders can go out on their own from{' '}
+              <Link href="/automations" className="font-medium text-primary underline-offset-4 hover:underline">Automations</Link>.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
 
@@ -468,7 +477,7 @@ export function AutomatedReminder({ message, setMessage }: AutomatedReminderProp
                     )}
                   />
                   <p className="text-xs text-muted-foreground mt-2">
-                    {message.length} chars ({Math.ceil(message.length / 160)} SMS)
+                    {message.length} chars ({smsParts(message)} SMS)
                   </p>
                 </TabsContent>
                 <TabsContent value="preview" className='mt-4'>

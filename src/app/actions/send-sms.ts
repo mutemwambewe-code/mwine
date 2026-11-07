@@ -5,6 +5,7 @@ import { getSubscribedUid } from '@/lib/server-auth';
 import { smsParts } from '@/lib/pricing';
 import { sendSmsMessage, type SmsResult } from '@/lib/sms';
 import { reserveUsage } from '@/lib/usage';
+import { recordSmsLookup } from '@/lib/automation/deliver';
 
 const MAX_MESSAGE_LENGTH = 1600;
 
@@ -13,8 +14,10 @@ const MAX_MESSAGE_LENGTH = 1600;
  * read from the tenant record on the server, never taken from the client, and
  * the account must have an active subscription, so this cannot be used to send
  * messages to arbitrary numbers.
+ *
+ * `logId` is the caller's message log entry, so delivery reports can update it.
  */
-export async function sendTenantSms(idToken: string, tenantId: string, message: string): Promise<SmsResult> {
+export async function sendTenantSms(idToken: string, tenantId: string, message: string, logId?: string): Promise<SmsResult> {
   const uid = await getSubscribedUid(idToken);
   if (!uid) {
     return { success: false, message: 'You need an active subscription to send SMS messages.' };
@@ -40,6 +43,14 @@ export async function sendTenantSms(idToken: string, tenantId: string, message: 
   }
 
   const result = await sendSmsMessage([phone], message);
-  if (!result.success) await reservation.release();
+  if (!result.success) {
+    await reservation.release();
+    return result;
+  }
+
+  if (typeof logId === 'string' && /^[\w-]{1,100}$/.test(logId)) {
+    const providerId = result.response?.SMSMessageData?.Recipients?.[0]?.messageId;
+    await recordSmsLookup(getAdminDb(), providerId, uid, logId).catch((error) => console.error('[SMS] Could not record delivery lookup:', error));
+  }
   return result;
 }

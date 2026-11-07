@@ -3,7 +3,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   BarChart3,
-  Bell,
   Calculator,
   Check,
   ChevronDown,
@@ -50,7 +49,7 @@ const BEFORE_AFTER = [
   },
   {
     before: 'Calling or texting tenants one at a time',
-    after: 'One message to everyone in arrears, with their own name in it',
+    after: 'Reminders that go out on their own, with each tenant’s name and balance',
   },
   {
     before: 'Adding up a year of rent by hand',
@@ -66,12 +65,12 @@ const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Wallet,
     title: 'Rent tracking',
-    body: 'Log mobile money, bank and cash payments. Your dashboard shows what came in and who still owes.',
+    body: 'Log mobile money, bank and cash payments, and Assetta can send the tenant a receipt. Your dashboard shows who still owes.',
   },
   {
     icon: MessageSquareText,
-    title: 'Bulk SMS reminders',
-    body: 'Message everyone in arrears, everyone pending, or a whole property. Save templates and reuse them.',
+    title: 'Messages on your terms',
+    body: 'Text one tenant, everyone in arrears or a whole property whenever you choose. Save templates and reuse them.',
   },
   {
     icon: FileText,
@@ -89,21 +88,21 @@ const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
     body: 'Keep water, electricity and other bills beside the property they belong to, with due dates.',
   },
   {
-    icon: Bell,
-    title: 'Lease tracking',
-    body: 'Know which leases are ending soon, so you can renew or find a new tenant in good time.',
-  },
-  {
     icon: Calculator,
     title: 'Rental tax',
     body: 'See your monthly rental tax from the rent you log, with every due date. Download a return pack, file on TaxOnline, and keep your references together.',
+  },
+  {
+    icon: Zap,
+    title: 'Follow-up that runs itself',
+    body: 'Every morning, Assetta reminds tenants before rent is due, on the day and if it runs late, then stops the moment you log their payment. It invites renewals before a lease ends, and sends you a briefing of what went out and what needs you.',
   },
 ];
 
 const STEPS = [
   { title: 'Add your properties', body: 'Enter each property and how many units it has.' },
   { title: 'Add your tenants', body: 'Record their unit, rent and phone number, then log rent as it arrives.' },
-  { title: 'Take control', body: 'Open your dashboard, see who owes, and message them all at once.' },
+  { title: 'Switch on automations', body: 'Assetta follows up on rent every morning, and your dashboard shows who still owes.' },
 ];
 
 const IN_DEVELOPMENT: { icon: LucideIcon; title: string; body: string }[] = [
@@ -230,8 +229,8 @@ export function LandingPage() {
                 <span className="block">Every kwacha.</span>
               </h1>
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
-                Assetta brings your whole rental portfolio into one precise view. See who owes rent, remind them all at
-                once, and run every property to a higher standard.
+                Assetta brings your whole rental portfolio into one precise view. See who owes rent, let reminders go
+                out on their own, and run every property to a higher standard.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <PrimaryCta />
