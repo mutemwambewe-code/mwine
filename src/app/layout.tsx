@@ -1,10 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { ClientProviders } from '@/components/providers/client-providers';
-import { AppLogo } from '@/components/layout/app-logo';
-import { InstallPrompt } from '@/components/pwa/install-prompt';
-import Script from 'next/script';
-import { getLencoScriptUrl } from '@/lib/lenco-sdk';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://assetta.site'),
@@ -18,8 +14,6 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const lencoUrl = getLencoScriptUrl();
-
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -29,7 +23,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#00144A" />
       </head>
       <body className="font-body antialiased">
-        <Script src={lencoUrl} strategy="afterInteractive" />
+        {/* The Lenco payment script loads with the landlord app (AppProviderTree), not on public pages. */}
         <ClientProviders>
           {children}
         </ClientProviders>

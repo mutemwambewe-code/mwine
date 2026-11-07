@@ -1,60 +1,24 @@
 'use client';
 
-import { AppProviders } from '@/components/providers/app-providers';
-import { FirebaseClientProvider } from '@/firebase';
-import { PropertyProvider } from '@/components/properties/property-provider';
-import { TenantProvider } from '@/components/tenants/tenant-provider';
-import { TemplateProvider } from '@/components/communication/template-provider';
-import { MessageLogProvider } from '@/components/communication/message-log-provider';
-import { AppLayout } from '@/components/layout/app-layout';
-import { Toaster } from "@/components/ui/toaster"
-import { TutorialProvider } from '../tutorial/tutorial-provider';
-import { IntroTutorial } from '../tutorial/intro-tutorial';
-import { InstallPrompt } from '../pwa/install-prompt';
-import { UtilityProvider } from '../utilities/utility-provider';
-import { FeedbackPrompt } from '../feedback/feedback-prompt';
-import { SubscriptionProvider } from '@/hooks/use-subscription';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
+import { isPublicPath } from '@/lib/public-paths';
 
-/** Prompts meant for people using the app, not for visitors on the landing page. */
-function AppPrompts() {
-  const pathname = usePathname();
-  if (pathname === '/') return null;
-
-  return (
-    <>
-      <InstallPrompt />
-      <FeedbackPrompt />
-    </>
-  );
-}
+/**
+ * The landlord app, loaded as its own chunk so the public pages never download
+ * Firebase, the data providers or the payment script.
+ */
+const AppProviderTree = dynamic(() =>
+  import('@/components/providers/app-provider-tree').then((module) => module.AppProviderTree)
+);
 
 export function ClientProviders({ children }: { children: React.ReactNode }) {
-  return (
-    <AppProviders>
-      <FirebaseClientProvider>
-        <SubscriptionProvider>
-          <TutorialProvider>
-            <PropertyProvider>
-              <TenantProvider>
-                <TemplateProvider>
-                  <MessageLogProvider>
-                    <UtilityProvider>
-                      <AppLayout>
-                        <>
-                          {children}
-                          <AppPrompts />
-                        </>
-                      </AppLayout>
-                    </UtilityProvider>
-                  </MessageLogProvider>
-                </TemplateProvider>
-              </TenantProvider>
-            </PropertyProvider>
-            <Toaster />
-          </TutorialProvider>
-        </SubscriptionProvider>
-      </FirebaseClientProvider>
-    </AppProviders>
-  );
+  const pathname = usePathname();
+
+  // Pages behind QR codes, report tracking and the privacy notice render on
+  // their own: no sign-in or billing redirect, sidebar, tutorial or prompts.
+  // A signed-in manager who scans a code sees exactly what a tenant sees.
+  if (isPublicPath(pathname)) return <>{children}</>;
+
+  return <AppProviderTree>{children}</AppProviderTree>;
 }
