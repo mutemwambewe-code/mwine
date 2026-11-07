@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { useDoc, useFirestore, useUser } from '@/firebase';
+import { saveRentPaymentDetails } from '@/app/actions/rent-payment-details';
 import {
   sanitizeRentPaymentDetails,
   type RentPaymentDetails,
@@ -10,7 +11,8 @@ import {
 
 /**
  * The landlord's own rent payment details, kept on their profile and shown on
- * every invoice. The server reads and cleans them again before sending anything.
+ * every invoice. Changes are saved by the server, which also emails the account
+ * owner, so a change made by someone else in the account never goes unnoticed.
  */
 export function useRentPaymentDetails() {
   const firestore = useFirestore();
@@ -27,15 +29,12 @@ export function useRentPaymentDetails() {
 
   const save = useCallback(
     async (next: RentPaymentDetails) => {
-      if (!profileRef) throw new Error('Please sign in again.');
-      // A merge only touches this field, which the security rules allow the owner to change.
-      await setDoc(
-        profileRef,
-        { rent_payment_details: { ...sanitizeRentPaymentDetails(next), updatedAt: new Date().toISOString() } },
-        { merge: true }
-      );
+      if (!user) throw new Error('Please sign in again.');
+      const result = await saveRentPaymentDetails(await user.getIdToken(), next);
+      if (!result.ok) throw new Error(result.message);
+      return result;
     },
-    [profileRef]
+    [user]
   );
 
   return { details, landlordName, isLoading, save };

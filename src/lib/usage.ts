@@ -1,6 +1,7 @@
 import type { DocumentData, Firestore, QuerySnapshot } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { LEGACY_ALLOWANCES, TRIAL_ALLOWANCES, type MeteredKey, type PlanSelection } from '@/lib/pricing';
+import { LEGACY_ALLOWANCES, TRIAL_ALLOWANCES, planIncludes, type MeteredKey, type PlanSelection } from '@/lib/pricing';
+import { planAccess } from '@/lib/subscription-access';
 
 // Server-only. These top-level collections have no Firestore rules, so only the
 // Admin SDK can reach them and a customer cannot edit their own allowances.
@@ -143,6 +144,8 @@ export async function getBillingSummary(uid: string) {
         allowances: allowancesFor(user, billing),
         used: { sms: Number(usage.data()?.sms ?? 0), email: Number(usage.data()?.email ?? 0) },
         actualUnits,
+        // For display only. The server checks planIncludes again before any feature runs.
+        features: { qrCodes: planIncludes(planAccess(user, billing?.tier), 'qrCodes') },
     };
 }
 

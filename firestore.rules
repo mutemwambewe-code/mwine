@@ -42,11 +42,14 @@ service cloud.firestore {
         && data.get('subscriptionStatus', 'INACTIVE') == 'INACTIVE'
         && data.get('plan', null) == null
         && data.get('current_period_end', null) == null
-        && data.get('subscriptionEndDate', null) == null;
+        && data.get('subscriptionEndDate', null) == null
+        && !data.keys().hasAny(['rent_payment_details']);
     }
 
     /**
-     * @description Checks an update does not change role or subscription fields.
+     * @description Checks an update does not change role or subscription fields, or
+     * the rent payment details. Those are saved by the server, which emails the
+     * owner about every change, so a change can never be made quietly.
      */
     function leavesAccessFieldsUnchanged() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -57,7 +60,8 @@ service cloud.firestore {
         'current_period_end',
         'subscriptionEndDate',
         'trial_start_date',
-        'trial_end_date'
+        'trial_end_date',
+        'rent_payment_details'
       ]);
     }
 

@@ -22,6 +22,7 @@ import { Separator } from '@/components/ui/separator';
 import { updateProfile } from 'firebase/auth';
 import { sendVerificationEmail } from '@/lib/verification-email';
 import { RentPaymentSettings } from '@/components/settings/rent-payment-settings';
+import { PlanStatusCard } from '@/components/settings/plan-status-card';
 
 const SETTINGS_TABS = ['profile', 'payments', 'preferences'];
 
@@ -265,22 +266,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-6">
-              <Card className="border-primary/20 bg-primary/5 shadow-xl shadow-primary/10 glass-card">
-                <CardHeader className="pb-3 text-center">
-                  <div className="flex justify-center mb-4">
-                    <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
-                      <ShieldCheck className="h-6 w-6 text-primary-foreground" />
-                    </div>
-                  </div>
-                  <CardTitle className="text-primary text-xl font-bold">Pro Account</CardTitle>
-                  <CardDescription className="text-primary/70 font-medium">Lifetime Access Active</CardDescription>
-                </CardHeader>
-                <CardContent className="text-center pt-0">
-                  <p className="text-sm leading-relaxed text-foreground/80">
-                    You have unlocked all premium features of Assetta. Enjoy unlimited property management tools.
-                  </p>
-                </CardContent>
-              </Card>
+              <PlanStatusCard />
 
               <div className="rounded-2xl border border-border/50 bg-muted/20 p-6 space-y-4">
                 <h4 className="font-bold text-sm text-muted-foreground uppercase tracking-wider">Quick Actions</h4>

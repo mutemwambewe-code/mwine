@@ -66,8 +66,13 @@ export function RentPaymentSettings() {
     }
     setIsSaving(true);
     try {
-      await save(form);
-      toast({ title: 'Payment details saved', description: 'They now appear on every invoice you send.' });
+      const result = await save(form);
+      toast({
+        title: 'Payment details saved',
+        description: result.notified
+          ? 'They now appear on every invoice. We have emailed you a record of the change.'
+          : 'They now appear on every invoice you send.',
+      });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Could not save', description: error?.message || 'Please try again.' });
     } finally {
@@ -158,7 +163,7 @@ export function RentPaymentSettings() {
 
         <div className="flex flex-col-reverse gap-3 border-t border-border/40 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground max-w-md">
-            Tenants are reminded to pay only into accounts they recognise. Check these details carefully: invoices show exactly what you save here.
+            Invoices show exactly what you save here, so check carefully. For your security, we email you whenever these details change.
           </p>
           <Button onClick={handleSave} disabled={isSaving} className="rounded-xl px-8 font-semibold">
             {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

@@ -24,7 +24,7 @@ export async function sendFeedbackEmail(
   const userName = (user.name as string | undefined) || '';
   const userEmail = user.email || '';
 
-  const toEmail = 'feedback@assetaproptech.com';
+  const toEmail = 'mutemwa@assetta.site';
   const subject = `App Feedback from ${userName || userEmail || 'User'}`;
 
   const emailBody = renderEmail({
