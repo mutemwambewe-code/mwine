@@ -144,18 +144,111 @@ export type Lease = {
   signatureStatus?: 'pending' | 'signed';
 };
 
+export type TicketKind = 'maintenance' | 'complaint';
+export type TicketUrgency = 'emergency' | 'high' | 'normal';
+export type TicketStatus = 'open' | 'in_progress' | 'resolved';
+
+/**
+ * users/{uid}/maintenance_tickets/{id}: a maintenance request or complaint.
+ * The owner can log one by hand (source 'manual'). Reports from a Report QR code
+ * (source 'qr') are created only by the server, and the rules stop the owner
+ * changing what the reporter sent.
+ */
 export type MaintenanceTicket = {
   id: string;
-  userId: string;
+  /** Older tickets carried the owner's ID. The document path already says whose it is. */
+  userId?: string;
   propertyId: string;
-  tenantId: string;
-  category: 'Plumbing' | 'Electrical' | 'Structural' | 'Other';
+  /** The property's name when the ticket was made, kept if the property is deleted. */
+  propertyName?: string;
+  /** Set when the reporter's phone matched a tenant at this property, or by the owner. */
+  tenantId?: string;
+  kind?: TicketKind;
+  /** One of the categories in src/lib/qr/shared.ts for the ticket's kind. */
+  category: string;
+  urgency?: TicketUrgency;
   description: string;
+  /** IDs of the ticket's photos. */
   photos: string[];
-  status: 'open' | 'in_progress' | 'resolved';
+  status: TicketStatus;
   cost: number;
   assignedVendorId?: string;
   createdAt: string;
+  updatedAt?: string;
+  source?: 'qr' | 'manual';
+  /** The short reference given to the reporter, such as AST-4F7K2. */
+  reference?: string;
+  reporterName?: string;
+  reporterPhone?: string;
+  /** The unit's label, as chosen or typed by the reporter. */
+  unit?: string;
+  /** The unit's stable ID, when the reporter picked a named unit. */
+  unitId?: string;
+  /** True only when the server matched the reporter's phone to a tenant at this property. */
+  verified?: boolean;
+  /** The reporter's status page is /track/{trackingToken}. */
+  trackingToken?: string;
+  /** The code the report came through. */
+  qrToken?: string;
+  /** An earlier ticket from the same phone at this property within a day. */
+  repeatOf?: string;
+};
+
+export type QrCodeType = 'apply' | 'report';
+
+/**
+ * qr_codes/{token} (top level): a code printed on a poster. Only the server
+ * writes these; an owner can read their own. The token is the document ID, and
+ * the only thing printed in the code.
+ */
+export type QrCode = {
+  token: string;
+  ownerUid: string;
+  propertyId: string;
+  type: QrCodeType;
+  status: 'active' | 'revoked';
+  createdAt: string;
+  revokedAt: string | null;
+  /** A plain counter: no IP, device or visitor data. */
+  scanCount: number;
+};
+
+export type TenantApplicationStatus = 'new' | 'contacted' | 'approved' | 'declined';
+
+/**
+ * users/{uid}/tenant_applications/{id}: a rental application from an Apply QR
+ * code. Only the server creates these. The owner can change the status (and
+ * link the tenant they add), but not what the applicant wrote.
+ */
+export type TenantApplication = {
+  id: string;
+  propertyId: string;
+  /** The property's name when the application arrived. */
+  propertyName: string;
+  qrToken: string;
+  reference: string;
+  name: string;
+  phone: string;
+  email: string;
+  /** The unit or kind of room the applicant wants, in their words. */
+  desiredUnit: string;
+  moveInDate: string;
+  occupants: number;
+  message: string;
+  /** True when every unit looked occupied, so the applicant joined the waiting list. */
+  waitingList: boolean;
+  consentAt: string;
+  status: TenantApplicationStatus;
+  createdAt: string;
+  updatedAt?: string;
+  /** The tenant the owner added from this application. */
+  tenantId?: string;
+  /** The owner's own notes. */
+  notes?: string;
+  /** An earlier application from the same phone for this property within a day. */
+  repeatOf?: string;
+  /** Firestore deletes the application at this time (a TTL policy), 180 days after it arrived. */
+  expireAt?: unknown;
 };
 
 export type Vendor = {

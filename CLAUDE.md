@@ -16,10 +16,13 @@ bun run dev        # next dev on port 3000
 bun run build
 bun run lint
 npx tsc --noEmit --types node
+bun run test       # unit tests in tests/unit (Bun's built-in runner)
+bun run test:rules # firestore.rules against the emulator; needs Java and the Firebase CLI
 firebase deploy --only firestore:rules
 ```
 
-- There is no test runner yet.
+- Unit tests use `bun:test`, so `tests/` is excluded from `tsconfig.json`. Keep them on pure logic in `src/lib`.
+- `tests/firestore-rules.mjs` runs only inside the emulator, on the `demo-assetta` project. Add a check there for every rules change.
 - `next.config.js` ignores TypeScript and ESLint errors during builds, so a passing build proves neither. Run them separately.
 - Use `--types node` for typechecking. Plain `bun run typecheck` stops at an unrelated `minimatch` types error (TS2688) before it checks any code, so it reports almost nothing.
 - Errors under `.next/types/` come from generated files, including the empty `%5BpropertyId%5D` and `%5BtenantId%5D` page files. Look for errors under `src/`.
@@ -41,13 +44,13 @@ firebase deploy --only firestore:rules
 
 **Payments.** The client calls `/api/payments/initiate`, which creates a `payments/{reference}` record with a server-generated reference. The Lenco widget collects the payment. Then `/api/payments/verify` (polled by the client) and `/api/lenco/webhook` (called by Lenco) both go through `activateSubscriptionForPayment` in `src/lib/subscription-activation.ts`, a transaction that activates each payment once and rejects underpayment. Client-sent amounts are never trusted.
 
-**Pricing.** `src/lib/pricing.ts` is the only source of prices. `/api/payments/initiate` quotes from the real unit count in the account, and `activateSubscriptionForPayment` checks the paid amount against that quote. SMS and email allowances are enforced by `reserveUsage` in `src/lib/usage.ts`, which also blocks sending when an account has more units than it paid for. The `billing_profiles`, `usage`, `trial_grants`, `zra_connections`, `zra_device_claims`, `smart_invoices`, `automation_settings`, `automation_sends`, `sms_messages`, `sms_contacts` and `email_documents` collections have no rules, so only the server can reach them.
+**Pricing.** `src/lib/pricing.ts` is the only source of prices. `/api/payments/initiate` quotes from the real unit count in the account, and `activateSubscriptionForPayment` checks the paid amount against that quote. SMS and email allowances are enforced by `reserveUsage` in `src/lib/usage.ts`, which also blocks sending when an account has more units than it paid for. The `billing_profiles`, `usage`, `trial_grants`, `zra_connections`, `zra_device_claims`, `smart_invoices`, `automation_settings`, `automation_sends`, `sms_messages`, `sms_contacts`, `email_documents`, `rate_limits`, `qr_dedupe` and `qr_tracking` collections have no rules, so only the server can reach them.
 
 **Rent maths.** `calculateRentDetails` in `src/lib/rent.ts` is the one rule for due dates and balances, used by the tenant provider and the server. Rent falls due monthly on the lease start day, with a 7 day grace period before it is overdue. The `rentStatus`, `nextDueDate` and `balance` stored on tenant documents go stale, so always recalculate.
 
 **Automations.** Vercel Cron calls `/api/cron/automations` twice each morning (`vercel.json`), with `Authorization: Bearer $CRON_SECRET`. `runDailyAutomations` in `src/lib/automation/runner.ts` plans each tenant's messages with the pure `planTenantMessages` (`planner.ts`, also used for the "Coming up" preview), claims each one in `automation_sends` with a document create so it is sent at most once, then sends through `deliverToTenant` (`deliver.ts`), which reserves usage and writes `messagelogs`. Settings are per landlord in `automation_settings`, cleaned by `sanitizeAutomationSettings` on every save and read. Everything is off until the landlord switches it on at `/automations`. Payment receipts go through the `sendPaymentReceipt` action when a payment is logged. Every SMS send records its provider id in `sms_messages`, which is how `/api/messaging/webhook` matches delivery reports to logs, and the number's latest sender in `sms_contacts`, which is how an incoming reply finds its landlord (`findSmsSender` in `src/lib/sms-routing.ts`). Never scan every tenant to route a message. The run stops starting messages at its deadline, because a claim left at `sending` is never retried, and handles a few accounts and messages at a time (`ACCOUNT_CONCURRENCY`, `MESSAGE_CONCURRENCY`).
 
-**Load.** `ClientProviders` wraps every page, so its listeners must stay bounded: message logs are limited to the latest `RECENT_LOG_LIMIT`, and older entries load one at a time. Prefer `orderBy` with `limit` over whole-collection listeners for anything that grows with time. `reserveUsage` reuses a unit count for a minute instead of reading every property per send. Queries should use equality filters only, or have their index in `firestore.indexes.json` (deploy with `firebase deploy --only firestore:indexes`).
+**Load.** `ClientProviders` wraps every page, so its listeners must stay bounded: message logs are limited to the latest `RECENT_LOG_LIMIT`, and older entries load one at a time. Prefer `orderBy` with `limit` over whole-collection listeners for anything that grows with time. `reserveUsage` reuses a unit count for a minute instead of reading every property per send. Queries should use equality filters only, or have their index in `firestore.indexes.json` (deploy with `firebase deploy --only firestore:indexes`). That file also holds the TTL policies that delete documents once their `expireAt` passes.
 
 **Trial.** New accounts stay `INACTIVE` until `/verify-email` calls `/api/subscription/trial`, which requires a verified email and allows one trial per account.
 
@@ -68,6 +71,8 @@ firebase deploy --only firestore:rules
 **Units.** A property names its units in `unitList` (`[{ id, label }]`), and `units` always equals its length; the rules enforce that, because billing counts `units`. Tenants point at a unit with `unitId` and keep its label in `unit` for display. Use the helpers in `src/lib/units.ts` (`propertyUnits`, `occupancyByUnit`, `occupiedUnitCount`, `tenantInProperty`, `unitForTenant`) rather than comparing names. QR codes, maintenance reports and applications refer to units by `unitId`. Properties made before units had names have no `unitList` until the landlord runs "Set up units" on the property page.
 
 **Plan features.** `planIncludes(access, feature)` in `src/lib/pricing.ts` decides what each plan gets. Build `access` with `planAccess(profile, tier)` from `src/lib/subscription-access.ts`; the tier is in the server-only `billing_profiles`, and the browser learns its features from `/api/billing/summary`. QR codes come with Portfolio and with a current free trial (`TRIAL_FEATURES`), and admins get everything.
+
+**QR codes (being built).** A property has up to two codes, Apply and Report, stored at top-level `qr_codes/{token}`. The token is 128 random bits and is the only thing in the printed URL (`/q/{token}`), so never put a UID or property ID in a public URL or page. Only the server writes codes; owners can read their own. Applications go to `users/{uid}/tenant_applications` and reports to `users/{uid}/maintenance_tickets` with `source: 'qr'`, both created only by the server. The rules stop clients creating either and keep what a reporter or applicant sent. Applications carry `expireAt`, and a TTL policy deletes them 180 days after they arrive. Labels, categories, statuses and limits live in `src/lib/qr/shared.ts`, and the status lists must match the rules (a unit test checks).
 
 ## Data model quirks
 

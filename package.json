@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests/unit",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-assetta \"node tests/firestore-rules.mjs\""
   },
   "dependencies": {
     "@dataconnect/generated": "file:src/dataconnect-generated",
