@@ -83,6 +83,10 @@ const checks = [
   ['user can change an ordinary profile field', () => update('users/alice', 'alice', { name: str('Alice B') }), true],
   ['browser cannot change rent payment details', () => update('users/alice', 'alice', { rent_payment_details: map({ bankAccountNumber: str('999') }) }), false],
   ['new profile cannot carry payment details', () => call('PATCH', 'users/erin', 'erin', { name: str('Erin'), rent_payment_details: map({}) }), false],
+  ['new profile cannot carry a consent record', () => call('PATCH', 'users/frank', 'frank', { name: str('Frank'), legal_consent: map({ version: str('2026-11-07') }) }), false],
+  ['browser cannot write its own consent record', () => update('users/alice', 'alice', { legal_consent: map({ version: str('2026-11-07') }) }), false],
+  ['browser cannot rewrite its consent history', () => update('users/alice', 'alice', { legal_consent_history: { arrayValue: { values: [] } } }), false],
+  ['browser cannot fake a deletion request', () => update('users/alice', 'alice', { deletion_requested_at: str('2026-11-07T00:00:00Z') }), false],
 
   // Properties and units
   ['user can add a property with whole units', () => call('PATCH', 'users/alice/properties/p1', 'alice', { units: int(4) }), true],

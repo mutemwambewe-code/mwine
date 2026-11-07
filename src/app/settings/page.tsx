@@ -23,8 +23,9 @@ import { updateProfile } from 'firebase/auth';
 import { sendVerificationEmail } from '@/lib/verification-email';
 import { RentPaymentSettings } from '@/components/settings/rent-payment-settings';
 import { PlanStatusCard } from '@/components/settings/plan-status-card';
+import { YourDataSettings } from '@/components/settings/your-data-settings';
 
-const SETTINGS_TABS = ['profile', 'payments', 'preferences'];
+const SETTINGS_TABS = ['profile', 'payments', 'preferences', 'data'];
 
 const formSchema = z.object({
   displayName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -146,10 +147,17 @@ export default function SettingsPage() {
           <TabsTrigger value="preferences" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Preferences
           </TabsTrigger>
+          <TabsTrigger value="data" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+            Your data
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="payments" className="mt-10 outline-none">
           <RentPaymentSettings />
+        </TabsContent>
+
+        <TabsContent value="data" className="mt-10 outline-none">
+          <YourDataSettings />
         </TabsContent>
 
         <TabsContent value="profile" className="space-y-8 mt-10 outline-none">

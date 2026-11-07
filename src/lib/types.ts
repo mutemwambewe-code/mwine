@@ -22,6 +22,8 @@ export type Tenant = {
   balance?: number; // Added balance for improved rent tracking
   /** When true, Assetta sends this tenant no automated messages. */
   remindersPaused?: boolean;
+  /** When the tenant's first SMS carried the data-rights notice (Data Protection Act, s61(5)). Set by the server. */
+  privacyNoticeSentAt?: string;
 };
 
 export type Subscription = {
@@ -308,4 +310,16 @@ export interface UserProfile {
   current_period_end: string | null;
   tax_tpin?: string;
   vat_registered?: boolean;
+  /** The Terms and Privacy Policy version this account accepted. Written only by the server. */
+  legal_consent?: LegalConsent;
+  /** When the account holder asked for their account to be deleted. Written only by the server. */
+  deletion_requested_at?: string;
 }
+
+export type LegalConsent = {
+  version: string;
+  acceptedAt: string;
+  /** Consent to storage with providers outside Zambia (Data Protection Act, s71). */
+  transferConsent: boolean;
+  source: 'signup' | 'prompt';
+};

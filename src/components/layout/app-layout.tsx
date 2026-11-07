@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { useUser } from '@/firebase';
 import { useSubscription } from '@/hooks/use-subscription';
 import { IntroTutorial } from '../tutorial/intro-tutorial';
+import { LegalConsentPrompt } from '@/components/legal/legal-consent-prompt';
 import { Sidebar } from './sidebar';
 
 const PAGE_TITLES: Record<string, string> = {
@@ -82,6 +83,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
         <IntroTutorial />
+        <LegalConsentPrompt />
       </div>
     </div>
   );

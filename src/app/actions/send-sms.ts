@@ -5,7 +5,8 @@ import { getSubscribedUid } from '@/lib/server-auth';
 import { smsParts } from '@/lib/pricing';
 import { sendSmsMessage, type SmsResult } from '@/lib/sms';
 import { reserveUsage } from '@/lib/usage';
-import { recordSmsLookup } from '@/lib/automation/deliver';
+import { markSmsNoticeSent, recordSmsLookup } from '@/lib/automation/deliver';
+import { withFirstSmsNotice } from '@/lib/legal/notices';
 import { recordSmsContact } from '@/lib/sms-routing';
 
 const MAX_MESSAGE_LENGTH = 1600;
@@ -38,12 +39,16 @@ export async function sendTenantSms(idToken: string, tenantId: string, message: 
     return { success: false, message: 'Tenant not found.' };
   }
 
-  const reservation = await reserveUsage(uid, 'sms', smsParts(message));
+  // A tenant's first SMS carries the data-rights notice (Data Protection Act, s61(5)).
+  const notified = Boolean(tenant.data()?.privacyNoticeSentAt);
+  const text = withFirstSmsNotice(message, notified);
+
+  const reservation = await reserveUsage(uid, 'sms', smsParts(text));
   if (!reservation.allowed) {
     return { success: false, message: reservation.message };
   }
 
-  const result = await sendSmsMessage([phone], message);
+  const result = await sendSmsMessage([phone], text);
   if (!result.success) {
     await reservation.release();
     return result;
@@ -52,6 +57,9 @@ export async function sendTenantSms(idToken: string, tenantId: string, message: 
   const db = getAdminDb();
   const providerId = result.response?.SMSMessageData?.Recipients?.[0]?.messageId;
   await Promise.all([
+    notified
+      ? Promise.resolve()
+      : markSmsNoticeSent(db, uid, tenantId).catch((error) => console.error('[SMS] Could not record the rights notice:', error)),
     // Lets a reply from this number find its way back to this account.
     recordSmsContact(db, phone, uid, tenantId),
     typeof logId === 'string' && /^[\w-]{1,100}$/.test(logId)

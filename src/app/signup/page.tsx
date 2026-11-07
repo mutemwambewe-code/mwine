@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useAuth, useFirestore } from '@/firebase';
+import { acceptLegalTerms } from '@/app/actions/legal';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
@@ -24,6 +26,8 @@ const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   email: z.string().email('Invalid email address.'),
   password: z.string().min(6, 'Password must be at least 6 characters.'),
+  // Written consent, given by a clear action (Data Protection Act, s15).
+  accept: z.boolean().refine((value) => value, 'Please accept the Terms of Service and Privacy Policy to continue.'),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -41,6 +45,7 @@ export default function SignupPage() {
       name: '',
       email: '',
       password: '',
+      accept: false,
     },
   });
 
@@ -69,6 +74,12 @@ export default function SignupPage() {
         current_period_end: null,
       };
       await setDoc(userProfileRef, newUserProfile);
+
+      // The server records the consent given above, after the profile exists.
+      // If this fails, the app asks again on the next visit, so it never blocks sign-up.
+      await acceptLegalTerms(await user.getIdToken(), 'signup').catch((error) =>
+        console.error('Could not record consent at sign-up:', error)
+      );
 
       // The free trial is limited to verified email addresses.
       await sendVerificationEmail(user).catch((error) => {
@@ -147,6 +158,35 @@ export default function SignupPage() {
                       <Input type="password" placeholder="••••••••" {...field} />
                     </FormControl>
                     <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="accept"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start gap-3 space-y-0 rounded-lg border border-border p-3">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                        className="mt-0.5"
+                      />
+                    </FormControl>
+                    <div className="space-y-1">
+                      <FormLabel className="text-xs font-normal leading-relaxed text-muted-foreground">
+                        I agree to the{' '}
+                        <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-foreground underline">
+                          Terms of Service
+                        </a>{' '}
+                        and{' '}
+                        <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-foreground underline">
+                          Privacy Policy
+                        </a>
+                        , and consent to my details being stored by Assetta&apos;s providers outside Zambia. I can withdraw my consent at any time.
+                      </FormLabel>
+                      <FormMessage />
+                    </div>
                   </FormItem>
                 )}
               />

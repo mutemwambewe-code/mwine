@@ -100,5 +100,13 @@ export const QR_LIMITS = {
   photos: 3,
 } as const;
 
-/** Firestore deletes an application this many days after it arrives (TTL on expireAt). */
-export const APPLICATION_RETENTION_DAYS = 180;
+/**
+ * Firestore deletes an application this many days (18 months) after it arrives,
+ * through the TTL policy on expireAt. Section 51(1) of the Data Protection Act
+ * requires personal data to be kept for at least a year after its purpose ends,
+ * and an application's purpose ends once it is decided, usually within weeks.
+ */
+export const APPLICATION_RETENTION_DAYS = 548;
+
+/** Duplicate-check and tracking records last this long (TTL on expireAt): over a year, for s51. */
+export const QR_RECORD_RETENTION_DAYS = 400;

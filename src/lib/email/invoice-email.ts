@@ -1,6 +1,7 @@
 import { escapeHtml } from '@/lib/html';
 import { EMAIL_COLORS, emailParagraphs, renderEmail } from '@/lib/email/layout';
 import { formatDocDate, formatMoney } from '@/lib/documents/format';
+import { tenantRightsFooterHtml } from '@/lib/legal/notices';
 import type { InvoiceDocument } from '@/lib/pdf/documents';
 import { hasRentPaymentDetails, invoiceNumber, rentPaymentBlocks } from '@/lib/rent-payment-details';
 
@@ -92,8 +93,10 @@ ${pdfUrl ? `<p style="margin:26px 0 6px 0;">Keep a copy of this invoice for your
     subheading: invoice.propertyName,
     bodyHtml: body,
     action: pdfUrl ? { label: 'Download PDF copy', href: pdfUrl } : undefined,
-    footerHtml: canReply
-      ? `Questions about this invoice? Reply to this email to reach ${escapeHtml(landlordName)}.`
-      : `Questions about this invoice? Contact ${escapeHtml(landlordName)} directly.`,
+    footerHtml: `${
+      canReply
+        ? `Questions about this invoice? Reply to this email to reach ${escapeHtml(landlordName)}.`
+        : `Questions about this invoice? Contact ${escapeHtml(landlordName)} directly.`
+    }<br><br>${tenantRightsFooterHtml(landlordName)}`,
   });
 }

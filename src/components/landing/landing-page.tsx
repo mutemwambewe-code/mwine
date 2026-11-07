@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { COMPANY, supplierLine } from '@/lib/legal/company';
 import {
   ArrowRight,
   BarChart3,
@@ -418,9 +419,15 @@ export function LandingPage() {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href="#pricing" className="hover:text-foreground">Pricing</a>
             <a href="#faq" className="hover:text-foreground">FAQ</a>
+            <a href="/terms" className="hover:text-foreground">Terms</a>
+            <a href="/privacy" className="hover:text-foreground">Privacy</a>
             <Link href="/login" className="hover:text-foreground">Log in</Link>
             <span>© {new Date().getFullYear()} Assetta</span>
           </div>
+        </div>
+        {/* Supplier details the Electronic Communications and Transactions Act requires (s63). */}
+        <div className="mx-auto max-w-6xl px-4 pb-8 text-xs text-muted-foreground sm:px-6">
+          {[`Assetta is run by ${supplierLine()}`, COMPANY.address, COMPANY.phone, COMPANY.email].filter(Boolean).join(' · ')}
         </div>
       </footer>
     </>

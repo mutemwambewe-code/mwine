@@ -12,6 +12,17 @@ import { phoneKey, phoneVariants } from '@/lib/phone';
  */
 const SMS_CONTACTS = 'sms_contacts';
 
+/**
+ * Routing records (sms_contacts, sms_messages) are deleted by a TTL policy on
+ * `expireAt`. Section 51 of the Data Protection Act keeps personal data for at
+ * least a year after its purpose ends, so they last 400 days from the last SMS.
+ */
+const ROUTING_RETENTION_DAYS = 400;
+
+export function routingExpiry(now = Date.now()): Date {
+  return new Date(now + ROUTING_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+}
+
 function contactId(key: string): string {
   return key.replace(/^\+/, '');
 }
@@ -21,7 +32,10 @@ export async function recordSmsContact(db: Firestore, phone: unknown, uid: strin
   const key = phoneKey(phone);
   if (!key || !uid || !tenantId) return;
   try {
-    await db.collection(SMS_CONTACTS).doc(contactId(key)).set({ uid, tenantId, at: new Date().toISOString() });
+    await db
+      .collection(SMS_CONTACTS)
+      .doc(contactId(key))
+      .set({ uid, tenantId, at: new Date().toISOString(), expireAt: routingExpiry() });
   } catch (error) {
     console.error('[SMS] Could not record the contact for replies:', error);
   }

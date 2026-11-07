@@ -4,7 +4,8 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { escapeHtml } from '@/lib/html';
 import { documentUrl, getLandlordIdentity, newDocumentToken, saveDocuments, type LandlordIdentity } from '@/lib/documents/store';
 import { emailParagraphs, renderEmail } from '@/lib/email/layout';
-import { recordSmsContact } from '@/lib/sms-routing';
+import { tenantRightsFooterHtml, withFirstSmsNotice } from '@/lib/legal/notices';
+import { recordSmsContact, routingExpiry } from '@/lib/sms-routing';
 import { smsParts } from '@/lib/pricing';
 import { sendEmail } from '@/lib/resend';
 import { sendSmsMessage } from '@/lib/sms';
@@ -17,7 +18,23 @@ const SMS_LOOKUP = 'sms_messages';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export type TenantContact = { id: string; name: string; phone?: string; email?: string; property?: string };
+export type TenantContact = {
+    id: string;
+    name: string;
+    phone?: string;
+    email?: string;
+    property?: string;
+    /** Set once the tenant's first SMS carried the data-rights notice. */
+    privacyNoticeSentAt?: string;
+};
+
+/** Marks that a tenant has had the data-rights notice by SMS, so it is sent only once. */
+export async function markSmsNoticeSent(db: Firestore, uid: string, tenantId: string): Promise<void> {
+    await db.collection('users').doc(uid).collection('tenants').doc(tenantId).set(
+        { privacyNoticeSentAt: new Date().toISOString() },
+        { merge: true }
+    );
+}
 
 export type ChannelOutcome = { channel: 'sms' | 'email'; sent: boolean; reason?: string; limited?: boolean };
 
@@ -28,7 +45,10 @@ export function newLogId(): string {
 /** Records which account and log an SMS belongs to. Server-only collection. */
 export async function recordSmsLookup(db: Firestore, providerId: string | undefined, uid: string, logId: string) {
     if (!providerId || providerId.includes('/')) return;
-    await db.collection(SMS_LOOKUP).doc(providerId).set({ uid, logId, createdAt: new Date().toISOString() });
+    await db
+        .collection(SMS_LOOKUP)
+        .doc(providerId)
+        .set({ uid, logId, createdAt: new Date().toISOString(), expireAt: routingExpiry() });
 }
 
 export async function findSmsLookup(db: Firestore, providerId: string): Promise<{ uid: string; logId: string } | null> {
@@ -52,7 +72,7 @@ export function tenantMessageEmailHtml(
         subheading: property,
         bodyHtml: `${emailParagraphs(text)}${pdfUrl ? '<p style="margin:12px 0 6px 0;">Keep a copy of this message for your records:</p>' : ''}`,
         action: pdfUrl ? { label: 'Download PDF copy', href: pdfUrl } : undefined,
-        footerHtml: canReply ? `Reply to this email to reach ${from}.` : `Sent by ${from} using Assetta.`,
+        footerHtml: `${canReply ? `Reply to this email to reach ${from}.` : `Sent by ${from} using Assetta.`}<br><br>${tenantRightsFooterHtml(senderName ?? '')}`,
     });
 }
 
@@ -76,12 +96,12 @@ export async function deliverToTenant(options: {
     const logs = db.collection('users').doc(uid).collection('messagelogs');
     const outcomes: ChannelOutcome[] = [];
 
-    const writeLog = async (logId: string, method: MessageLog['method'], status: string, providerId?: string) => {
+    const writeLog = async (logId: string, method: MessageLog['method'], status: string, providerId?: string, message = text) => {
         const log: MessageLog = {
             id: logId,
             tenantId: tenant.id,
             tenantName: tenant.name,
-            message: text,
+            message,
             date: new Date().toISOString(),
             method,
             direction: 'outgoing',
@@ -94,11 +114,15 @@ export async function deliverToTenant(options: {
     };
 
     if (channels.sms && tenant.phone) {
-        const reservation = await reserveUsage(uid, 'sms', smsParts(text));
+        // The first SMS to a tenant carries the data-rights notice, and is
+        // charged at its full length.
+        const notified = Boolean(tenant.privacyNoticeSentAt);
+        const smsText = withFirstSmsNotice(text, notified);
+        const reservation = await reserveUsage(uid, 'sms', smsParts(smsText));
         if (!reservation.allowed) {
             outcomes.push({ channel: 'sms', sent: false, reason: reservation.message, limited: true });
         } else {
-            const result = await sendSmsMessage([tenant.phone], text);
+            const result = await sendSmsMessage([tenant.phone], smsText);
             const logId = newLogId();
             if (result.success) {
                 const providerId = result.response?.SMSMessageData?.Recipients?.[0]?.messageId;
@@ -106,9 +130,10 @@ export async function deliverToTenant(options: {
                 // so a failed record is logged rather than thrown: throwing here would
                 // leave the automation claim stuck and the message never marked sent.
                 const records = await Promise.allSettled([
-                    writeLog(logId, 'SMS', 'Sent', providerId),
+                    writeLog(logId, 'SMS', 'Sent', providerId, smsText),
                     recordSmsLookup(db, providerId, uid, logId),
                     recordSmsContact(db, tenant.phone, uid, tenant.id),
+                    notified ? Promise.resolve() : markSmsNoticeSent(db, uid, tenant.id),
                 ]);
                 records
                     .filter((record) => record.status === 'rejected')

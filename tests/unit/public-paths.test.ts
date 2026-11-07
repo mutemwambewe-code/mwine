@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { isPublicPath } from '@/lib/public-paths';
 
 describe('isPublicPath', () => {
-  test.each(['/privacy', '/q', '/q/AbCdEfGhIjKlMnOpQrSt_-', '/track', '/track/AbCdEfGhIjKlMnOpQrSt_-'])('%s is public', (path) => {
+  test.each(['/privacy', '/terms', '/q', '/q/AbCdEfGhIjKlMnOpQrSt_-', '/track', '/track/AbCdEfGhIjKlMnOpQrSt_-'])('%s is public', (path) => {
     expect(isPublicPath(path)).toBe(true);
   });
 
-  test.each(['/', '/dashboard', '/login', '/quote', '/q-and-a', '/tracking', '/privacy-old', '/properties/q/x', '/billing'])(
+  test.each(['/', '/dashboard', '/login', '/quote', '/q-and-a', '/tracking', '/privacy-old', '/terms-old', '/properties/q/x', '/billing'])(
     '%s is not public',
     (path) => {
       expect(isPublicPath(path)).toBe(false);

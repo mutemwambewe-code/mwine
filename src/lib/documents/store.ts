@@ -36,13 +36,21 @@ export function documentUrl(token: string): string {
 }
 
 /** Saves documents in one batch (500 writes at most). Returns false if it failed. */
+/**
+ * Copies of emails are deleted by a TTL policy on `expireAt` two years after
+ * they are sent: long enough for a tenant's records, and more than the year
+ * section 51 of the Data Protection Act requires after their purpose ends.
+ */
+const DOCUMENT_RETENTION_DAYS = 730;
+
 export async function saveDocuments(db: Firestore, documents: { token: string; record: StoredDocument }[]): Promise<boolean> {
   if (documents.length === 0) return true;
+  const expireAt = new Date(Date.now() + DOCUMENT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
   try {
     for (let i = 0; i < documents.length; i += 450) {
       const batch = db.batch();
       for (const { token, record } of documents.slice(i, i + 450)) {
-        batch.create(db.collection(EMAIL_DOCUMENTS).doc(token), record);
+        batch.create(db.collection(EMAIL_DOCUMENTS).doc(token), { ...record, expireAt });
       }
       await batch.commit();
     }
