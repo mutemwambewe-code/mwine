@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useAuth, useFirestore } from '@/firebase';
-import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
@@ -18,6 +18,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { UserProfile } from '@/lib/types';
 import { TRIAL_DAYS } from '@/lib/pricing';
+import { sendVerificationEmail } from '@/lib/verification-email';
 
 const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -70,8 +71,13 @@ export default function SignupPage() {
       await setDoc(userProfileRef, newUserProfile);
 
       // The free trial is limited to verified email addresses.
-      await sendEmailVerification(user).catch((error) => {
+      await sendVerificationEmail(user).catch((error) => {
         console.error('Verification email failed:', error);
+        toast({
+          variant: 'destructive',
+          title: 'We could not send your verification email',
+          description: 'Your account is ready. Use Resend on the next screen to try again.',
+        });
       });
 
       router.push('/verify-email');

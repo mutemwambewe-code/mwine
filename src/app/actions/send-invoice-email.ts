@@ -2,7 +2,7 @@
 
 import type { Invoice } from '@/lib/types';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { getResendClient, getFromEmailAddress, generateInvoiceEmailHTML, isResendConfigured, sendResendEmailWithFallback } from '@/lib/resend';
+import { generateInvoiceEmailHTML, isResendConfigured, sendEmail, sendEmailBatch } from '@/lib/resend';
 import { getSubscribedUid } from '@/lib/server-auth';
 import { reserveUsage } from '@/lib/usage';
 
@@ -67,7 +67,7 @@ export interface BulkSendEmailResponse {
 }
 
 /**
- * Sends a single invoice email via Resend API
+ * Sends a single invoice email
  */
 export async function sendInvoiceEmail(
   idToken: string,
@@ -97,7 +97,7 @@ export async function sendInvoiceEmail(
   const subject = customSubject || `Invoice #${invoice.id.slice(0, 8)} from Assetta for ${invoice.propertyName}`;
   const html = generateInvoiceEmailHTML(invoice, tenantEmail, customNotes);
 
-  const res = await sendResendEmailWithFallback({
+  const res = await sendEmail({
     to: [tenantEmail.trim()],
     subject,
     html,
@@ -113,7 +113,7 @@ export async function sendInvoiceEmail(
 }
 
 /**
- * Sends a batch/bulk set of invoice emails via Resend Batch API (resend.batch.send)
+ * Sends a bulk set of invoice emails
  */
 export async function sendBulkInvoiceEmails(
   idToken: string,
@@ -167,90 +167,28 @@ export async function sendBulkInvoiceEmails(
   }
 
   try {
-    const resend = getResendClient();
-    let from = getFromEmailAddress();
-
-    const buildPayloads = (fromAddress: string) =>
+    const results = await sendEmailBatch(
       items.map((item) => ({
-        item,
-        payload: {
-          from: fromAddress,
-          to: [item.tenantEmail.trim()],
-          subject: item.customSubject || `Invoice from Assetta for ${item.invoice.propertyName}`,
-          html: generateInvoiceEmailHTML(item.invoice, item.tenantEmail, item.customNotes),
-        },
-      }));
+        to: [item.tenantEmail.trim()],
+        subject: item.customSubject || `Invoice from Assetta for ${item.invoice.propertyName}`,
+        html: generateInvoiceEmailHTML(item.invoice, item.tenantEmail, item.customNotes),
+      }))
+    );
 
-    let preparedItems = buildPayloads(from);
-
-    // Chunk requests into batches of max 100 items as required by Resend Batch API
-    const BATCH_SIZE = 100;
-    const details: { tenantEmail: string; status: 'sent' | 'failed'; error?: string; id?: string }[] = [];
-    let overallSuccessCount = 0;
-    let overallFailCount = 0;
-
-    for (let i = 0; i < preparedItems.length; i += BATCH_SIZE) {
-      const batchSlice = preparedItems.slice(i, i + BATCH_SIZE);
-      let batchPayloads = batchSlice.map((b) => b.payload);
-
-      console.log(`[Resend Action] Executing resend.batch.send for items ${i + 1} to ${i + batchSlice.length}`);
-
-      let { data, error } = await resend.batch.send(batchPayloads);
-
-      // Retry with fallback onboarding address if domain verification error occurs
-      if (
-        error &&
-        !from.includes('onboarding@resend.dev') &&
-        (error.message?.toLowerCase().includes('domain') ||
-          error.message?.toLowerCase().includes('verify') ||
-          error.message?.toLowerCase().includes('not verified') ||
-          error.message?.toLowerCase().includes('resend.dev'))
-      ) {
-        const fallbackFrom = 'Assetta Reminders <onboarding@resend.dev>';
-        console.warn(`[Resend Action] Batch send failed with primary from="${from}". Retrying batch with "${fallbackFrom}"...`);
-        const fallbackSlice = buildPayloads(fallbackFrom).slice(i, i + BATCH_SIZE);
-        const fallbackRes = await resend.batch.send(fallbackSlice.map((b) => b.payload));
-        data = fallbackRes.data;
-        error = fallbackRes.error;
-      }
-
-      if (error) {
-        console.error('[Resend Action] Batch send failed with error:', error);
-        batchSlice.forEach((b) => {
-          overallFailCount++;
-          details.push({
-            tenantEmail: b.item.tenantEmail,
-            status: 'failed',
-            error: error.message,
-          });
-        });
-      } else if (data && data.data) {
-        data.data.forEach((res, idx) => {
-          const tenantEmail = batchSlice[idx].item.tenantEmail;
-          if (res.id) {
-            overallSuccessCount++;
-            details.push({
-              tenantEmail,
-              status: 'sent',
-              id: res.id,
-            });
-          } else {
-            overallFailCount++;
-            details.push({
-              tenantEmail,
-              status: 'failed',
-              error: 'Failed to obtain email dispatch ID',
-            });
-          }
-        });
-      }
-    }
+    const details = results.map((result, index) => ({
+      tenantEmail: items[index].tenantEmail,
+      status: result.id ? ('sent' as const) : ('failed' as const),
+      id: result.id,
+      error: result.error,
+    }));
+    const overallSuccessCount = details.filter((detail) => detail.status === 'sent').length;
+    const overallFailCount = details.length - overallSuccessCount;
 
     if (overallFailCount > 0) await reservation.release(overallFailCount);
 
     const success = overallFailCount === 0;
     const message = success
-      ? `Successfully sent ${overallSuccessCount} invoice email(s) via Resend.`
+      ? `Successfully sent ${overallSuccessCount} invoice email(s).`
       : `Bulk email complete: ${overallSuccessCount} sent, ${overallFailCount} failed.`;
 
     return {

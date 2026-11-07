@@ -1,7 +1,7 @@
 'use server';
 
 import { escapeHtml } from '@/lib/html';
-import { sendResendEmailWithFallback } from '@/lib/resend';
+import { sendEmail } from '@/lib/resend';
 import { verifyIdToken } from '@/lib/server-auth';
 
 const MAX_FEEDBACK_LENGTH = 5000;
@@ -50,7 +50,7 @@ export async function sendFeedbackEmail(
     </html>
   `;
 
-  const res = await sendResendEmailWithFallback({
+  const res = await sendEmail({
     to: [toEmail],
     subject,
     html: emailBody,

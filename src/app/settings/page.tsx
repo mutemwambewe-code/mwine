@@ -19,7 +19,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { updateProfile, sendEmailVerification } from 'firebase/auth';
+import { updateProfile } from 'firebase/auth';
+import { sendVerificationEmail } from '@/lib/verification-email';
 
 const formSchema = z.object({
   displayName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -90,7 +91,7 @@ export default function SettingsPage() {
     }
     setIsSendingVerification(true);
     try {
-      await sendEmailVerification(auth.currentUser);
+      await sendVerificationEmail(auth.currentUser);
       toast({
         title: "Verification Email Sent",
         description: "Please check your inbox for a verification link.",

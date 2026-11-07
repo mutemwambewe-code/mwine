@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { sendEmailVerification } from 'firebase/auth';
 import { Loader2, MailCheck } from 'lucide-react';
 import { useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -12,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast';
 import { authHeaders } from '@/lib/auth-headers';
 import { TRIAL_DAYS } from '@/lib/pricing';
+import { sendVerificationEmail } from '@/lib/verification-email';
 
 export default function VerifyEmailPage() {
   const { user, isUserLoading } = useUser();
@@ -24,7 +24,13 @@ export default function VerifyEmailPage() {
     if (!isUserLoading && !user) router.replace('/login');
   }, [isUserLoading, user, router]);
 
-  async function startTrial() {
+  // People arrive here from the link in the email, already verified.
+  useEffect(() => {
+    if (user && !isUserLoading) startTrial({ quiet: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, isUserLoading]);
+
+  async function startTrial({ quiet = false } = {}) {
     if (!user) return;
 
     setIsChecking(true);
@@ -32,6 +38,7 @@ export default function VerifyEmailPage() {
       await user.reload();
 
       if (!user.emailVerified) {
+        if (quiet) return;
         toast({
           variant: 'destructive',
           title: 'Your email is not verified yet',
@@ -41,7 +48,9 @@ export default function VerifyEmailPage() {
       }
 
       const response = await fetch('/api/subscription/trial', { method: 'POST', headers: await authHeaders(user) });
-      router.push(response.ok ? '/dashboard' : '/billing');
+      // 409 means the account already had its trial or has paid. The app layout
+      // sends anyone without access on to /billing.
+      router.push(response.ok || response.status === 409 ? '/dashboard' : '/billing');
     } catch (error) {
       console.error('[VerifyEmail] Could not start trial:', error);
       toast({ variant: 'destructive', title: 'Something went wrong', description: 'Please try again.' });
@@ -55,7 +64,7 @@ export default function VerifyEmailPage() {
 
     setIsResending(true);
     try {
-      await sendEmailVerification(user);
+      await sendVerificationEmail(user);
       toast({ title: 'Verification email sent', description: `We sent a new link to ${user.email}.` });
     } catch (error) {
       console.error('[VerifyEmail] Could not resend:', error);
@@ -80,7 +89,7 @@ export default function VerifyEmailPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <Button className="w-full" disabled={isChecking} onClick={startTrial}>
+          <Button className="w-full" disabled={isChecking} onClick={() => startTrial()}>
             {isChecking && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             I have verified my email
           </Button>
