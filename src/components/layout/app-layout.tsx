@@ -72,7 +72,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex flex-1 flex-col h-full overflow-hidden sm:pl-20 transition-all duration-300">
         <Header pageTitle={pageTitle} />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-8 animate-in fade-in duration-500">
+        {/* `relative` makes this the containing block for absolutely positioned
+            descendants, such as the hidden inputs Radix adds to selects, radios and
+            checkboxes inside forms. Without it they escape this scroll area and
+            stretch the page, which then scrolls past the end of the content. */}
+        <main className="relative flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8 animate-in fade-in duration-500">
           <div className="mx-auto max-w-7xl">
             {children}
           </div>

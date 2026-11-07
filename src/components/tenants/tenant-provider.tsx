@@ -42,9 +42,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const { data: tenantsData, isLoading: isTenantsLoading } = useCollection<Tenant>(tenantsCollection);
 
   const tenants = useMemo(() => {
+    // One lookup table instead of searching every property for every tenant.
+    const propertiesByName = new Map(properties.map((p) => [p.name, p]));
     return (tenantsData || []).map(tenant => {
       const { rentStatus, nextDueDate, balance } = calculateRentDetails(tenant);
-      const property = properties.find(p => p.name === tenant.property);
+      const property = propertiesByName.get(tenant.property);
       return {
         ...tenant,
         rentStatus,

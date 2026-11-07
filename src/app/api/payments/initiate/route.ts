@@ -62,30 +62,26 @@ export async function POST(req: NextRequest) {
         const amount = quotePlan(plan).amountDue;
         const selectedPlanKey = planKey(plan);
 
-        // 1. Check for existing UNEXPIRED pending transaction for this user
-        // We look for 'pending' or 'initiated' or 'awaiting_user_action'
+        // 1. Every attempt gets a fresh reference. Reusing one that Lenco already saw
+        // (cancelled or declined on the phone) brought the old attempt back, so any
+        // unfinished attempts are marked superseded. One that is later paid still
+        // activates through the webhook, because activation ignores this status.
+        // Equality filters only, so Firestore serves this without a composite index.
         const activeStatuses = ['initiated', 'pending', 'awaiting_user_action'];
-        let activeQuery;
         try {
-            activeQuery = await adminDb.collection('payments')
+            const active = await adminDb.collection('payments')
                 .where('userId', '==', userId)
                 .where('status', 'in', activeStatuses)
-                .where('amount', '==', amount)
-                .orderBy('createdAt', 'desc')
-                .limit(1)
+                .limit(20)
                 .get();
+            if (!active.empty) {
+                const batch = adminDb.batch();
+                const updatedAt = new Date().toISOString();
+                active.docs.forEach((doc) => batch.update(doc.ref, { status: 'expired', updatedAt }));
+                await batch.commit();
+            }
         } catch (dbError: any) {
-            console.error('[Initiate API] Firestore query failed:', dbError);
-        }
-
-        // Every attempt gets a fresh reference. Reusing one that Lenco already saw
-        // (cancelled or declined on the phone) brought the old attempt back. An old
-        // attempt that is later paid still activates through the webhook, because
-        // activation does not depend on this status.
-        if (activeQuery && !activeQuery.empty) {
-            const existing = activeQuery.docs[0].data();
-            console.log(`[Initiate] Superseding earlier attempt ${existing.reference}`);
-            await activeQuery.docs[0].ref.update({ status: 'expired', updatedAt: new Date().toISOString() });
+            console.error('[Initiate API] Could not supersede earlier attempts:', dbError?.message);
         }
 
         // 2. Always generate the reference here. Accepting one from the client

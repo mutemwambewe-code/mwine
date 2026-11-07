@@ -21,6 +21,9 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { updateProfile } from 'firebase/auth';
 import { sendVerificationEmail } from '@/lib/verification-email';
+import { RentPaymentSettings } from '@/components/settings/rent-payment-settings';
+
+const SETTINGS_TABS = ['profile', 'payments', 'preferences'];
 
 const formSchema = z.object({
   displayName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -37,6 +40,13 @@ export default function SettingsPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSendingVerification, setIsSendingVerification] = useState(false);
+  const [tab, setTab] = useState('profile');
+
+  // Opens a tab from a link such as /settings?tab=payments.
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    if (requested && SETTINGS_TABS.includes(requested)) setTab(requested);
+  }, []);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -124,15 +134,22 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <Tabs defaultValue="profile" className="w-full">
-        <TabsList className="inline-flex h-12 items-center justify-center rounded-2xl bg-muted/50 p-1 text-muted-foreground backdrop-blur-sm border border-border/50">
-          <TabsTrigger value="profile" className="rounded-xl px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
+        <TabsList className="inline-flex h-12 max-w-full items-center justify-start overflow-x-auto rounded-2xl bg-muted/50 p-1 text-muted-foreground backdrop-blur-sm border border-border/50">
+          <TabsTrigger value="profile" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Profile
           </TabsTrigger>
-          <TabsTrigger value="preferences" className="rounded-xl px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+          <TabsTrigger value="payments" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+            Rent payments
+          </TabsTrigger>
+          <TabsTrigger value="preferences" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Preferences
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="payments" className="mt-10 outline-none">
+          <RentPaymentSettings />
+        </TabsContent>
 
         <TabsContent value="profile" className="space-y-8 mt-10 outline-none">
           <div className="grid gap-8 md:grid-cols-[1fr_250px]">

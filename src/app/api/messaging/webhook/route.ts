@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
-import { findUserByPhoneNumber, addIncomingMessageToLog, getAdminDb } from '@/lib/firebase-admin';
+import { addIncomingMessageToLog, getAdminDb } from '@/lib/firebase-admin';
 import { findSmsLookup } from '@/lib/automation/deliver';
 import { secretsMatch } from '@/lib/server-auth';
+import { findSmsSender } from '@/lib/sms-routing';
+
+// Pages read message logs through live Firestore listeners, so nothing here
+// needs revalidatePath: new logs appear on their own.
 
 // The main handler for POST requests from Africa's Talking
 export async function POST(req: NextRequest) {
@@ -20,12 +23,10 @@ export async function POST(req: NextRequest) {
     if (body.from && body.text) {
       const { from, text, date, id } = body as { from: string; text: string; date: string; id: string };
 
-      const user = await findUserByPhoneNumber(db, from);
+      const user = await findSmsSender(db, from);
 
-      if (user) {
-        await addIncomingMessageToLog(db, user.uid, user.tenant, text, date, id);
-        revalidatePath(`/communication`);
-        revalidatePath(`/tenants/${user.tenant.id}`);
+      if (user && typeof id === 'string' && /^[\w.:-]{1,200}$/.test(id)) {
+        await addIncomingMessageToLog(db, user.uid, user.tenant, String(text).slice(0, 1600), String(date), id);
       } else {
         console.warn('[Webhook] Received message from an unknown number');
       }
@@ -45,7 +46,6 @@ export async function POST(req: NextRequest) {
           .doc(lookup.logId)
           .update({ status: finalStatus, providerId: String(id) })
           .catch((error) => console.warn('[Webhook] Could not update a delivery status:', error?.message));
-        revalidatePath('/communication');
       } else {
         console.warn('[Webhook] Delivery report for an unknown message id.');
       }

@@ -2,6 +2,9 @@
 
 import type { Firestore } from 'firebase-admin/firestore';
 import { escapeHtml } from '@/lib/html';
+import { documentUrl, getLandlordIdentity, newDocumentToken, saveDocuments, type LandlordIdentity } from '@/lib/documents/store';
+import { emailParagraphs, renderEmail } from '@/lib/email/layout';
+import { recordSmsContact } from '@/lib/sms-routing';
 import { smsParts } from '@/lib/pricing';
 import { sendEmail } from '@/lib/resend';
 import { sendSmsMessage } from '@/lib/sms';
@@ -35,21 +38,22 @@ export async function findSmsLookup(db: Firestore, providerId: string): Promise<
     return data?.uid && data?.logId ? { uid: data.uid, logId: data.logId } : null;
 }
 
-export function tenantMessageEmailHtml(text: string, heading: string): string {
-    const paragraphs = escapeHtml(text)
-        .split('\n')
-        .map((line) => `<p style="margin:0 0 12px 0;">${line}</p>`)
-        .join('');
-
-    return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:#00144A;color:#ffffff;padding:20px 24px;font-size:18px;font-weight:700;">${escapeHtml(heading)}</div>
-    <div style="padding:24px;font-size:15px;line-height:1.6;">${paragraphs}</div>
-    <div style="padding:16px 24px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">Sent by your property manager using Assetta.</div>
-  </div>
-</body></html>`;
+export function tenantMessageEmailHtml(
+    text: string,
+    heading: string,
+    options: { senderName?: string; property?: string; pdfUrl?: string; canReply?: boolean } = {}
+): string {
+    const { senderName, property, pdfUrl, canReply } = options;
+    const from = senderName ? escapeHtml(senderName) : 'your property manager';
+    return renderEmail({
+        preheader: text.slice(0, 120),
+        eyebrow: senderName ? `From ${senderName}` : undefined,
+        heading,
+        subheading: property,
+        bodyHtml: `${emailParagraphs(text)}${pdfUrl ? '<p style="margin:12px 0 6px 0;">Keep a copy of this message for your records:</p>' : ''}`,
+        action: pdfUrl ? { label: 'Download PDF copy', href: pdfUrl } : undefined,
+        footerHtml: canReply ? `Reply to this email to reach ${from}.` : `Sent by ${from} using Assetta.`,
+    });
 }
 
 /**
@@ -65,8 +69,10 @@ export async function deliverToTenant(options: {
     channels: { sms: boolean; email: boolean };
     replyTo?: string;
     automationKey: string;
+    /** The landlord's name, read once per account. Looked up here if missing. */
+    sender?: LandlordIdentity;
 }): Promise<ChannelOutcome[]> {
-    const { db, uid, tenant, kind, text, channels, replyTo, automationKey } = options;
+    const { db, uid, tenant, kind, text, channels, replyTo, automationKey, sender } = options;
     const logs = db.collection('users').doc(uid).collection('messagelogs');
     const outcomes: ChannelOutcome[] = [];
 
@@ -96,8 +102,17 @@ export async function deliverToTenant(options: {
             const logId = newLogId();
             if (result.success) {
                 const providerId = result.response?.SMSMessageData?.Recipients?.[0]?.messageId;
-                await writeLog(logId, 'SMS', 'Sent', providerId);
-                await recordSmsLookup(db, providerId, uid, logId);
+                // Independent writes, so they go together. The SMS has already gone,
+                // so a failed record is logged rather than thrown: throwing here would
+                // leave the automation claim stuck and the message never marked sent.
+                const records = await Promise.allSettled([
+                    writeLog(logId, 'SMS', 'Sent', providerId),
+                    recordSmsLookup(db, providerId, uid, logId),
+                    recordSmsContact(db, tenant.phone, uid, tenant.id),
+                ]);
+                records
+                    .filter((record) => record.status === 'rejected')
+                    .forEach((record) => console.error('[Automations] Could not record a sent SMS:', (record as PromiseRejectedResult).reason));
                 outcomes.push({ channel: 'sms', sent: true });
             } else {
                 await reservation.release();
@@ -114,19 +129,52 @@ export async function deliverToTenant(options: {
             outcomes.push({ channel: 'email', sent: false, reason: reservation.message, limited: true });
         } else {
             const subject = tenant.property ? `${EMAIL_SUBJECTS[kind]}: ${tenant.property}` : EMAIL_SUBJECTS[kind];
+
+            // Keep a copy the tenant can download as a PDF from the email. Neither
+            // call throws, so the reservation above is always released on failure.
+            const identity = sender ?? (await getLandlordIdentity(db, uid));
+            const token = newDocumentToken();
+            const saved = await saveDocuments(db, [
+                {
+                    token,
+                    record: {
+                        uid,
+                        kind: 'message',
+                        createdAt: new Date().toISOString(),
+                        data: {
+                            title: EMAIL_SUBJECTS[kind],
+                            body: text,
+                            recipientName: tenant.name,
+                            property: tenant.property,
+                            senderName: identity.name,
+                            sentAt: new Date().toISOString(),
+                        },
+                    },
+                },
+            ]);
+
             const result = await sendEmail({
                 to: [email],
                 subject,
-                html: tenantMessageEmailHtml(text, EMAIL_SUBJECTS[kind]),
+                html: tenantMessageEmailHtml(text, EMAIL_SUBJECTS[kind], {
+                    senderName: identity.name,
+                    property: tenant.property,
+                    pdfUrl: saved ? documentUrl(token) : undefined,
+                    canReply: Boolean(replyTo),
+                }),
                 ...(replyTo ? { replyTo } : {}),
             });
             const logId = newLogId();
+            const logQuietly = (status: string, providerId?: string) =>
+                writeLog(logId, 'Email', status, providerId).catch((error) =>
+                    console.error('[Automations] Could not log an email:', error)
+                );
             if (result.success) {
-                await writeLog(logId, 'Email', 'Sent', result.data?.id);
+                await logQuietly('Sent', result.data?.id);
                 outcomes.push({ channel: 'email', sent: true });
             } else {
                 await reservation.release();
-                await writeLog(logId, 'Email', `Failed: ${result.message}`);
+                await logQuietly(`Failed: ${result.message}`);
                 outcomes.push({ channel: 'email', sent: false, reason: result.message });
             }
         }

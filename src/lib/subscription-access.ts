@@ -23,7 +23,13 @@ export function isPaidAccessCurrent(profile: AccessFields | undefined, now = new
 }
 
 export function isTrialCurrent(profile: AccessFields | undefined, now = new Date()): boolean {
-    return profile?.subscription_status === 'TRIAL' && isWithinGrace(profile.trial_end_date, now);
+    // Every trial the server grants has an end date. One without is treated as
+    // over, so a malformed record can never become a free account with no expiry.
+    return (
+        profile?.subscription_status === 'TRIAL' &&
+        Boolean(profile.trial_end_date) &&
+        isWithinGrace(profile.trial_end_date, now)
+    );
 }
 
 /** The single access rule, used by both the client gate and server checks. */

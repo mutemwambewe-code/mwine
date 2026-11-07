@@ -8,6 +8,9 @@ const withPWA = require('@ducanh2912/next-pwa').default({
 const nextConfig = {
   /* config options here */
   poweredByHeader: false,
+  // Load jsPDF with Node's require on the server, so it uses its Node build when
+  // generating PDF copies of emails, not the browser build.
+  serverExternalPackages: ['jspdf'],
   typescript: {
     ignoreBuildErrors: true,
   },

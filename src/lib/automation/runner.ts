@@ -3,6 +3,8 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { escapeHtml } from '@/lib/html';
+import { renderEmail } from '@/lib/email/layout';
+import { getLandlordIdentity } from '@/lib/documents/store';
 import { lusakaToday } from '@/lib/rent';
 import { sendEmail } from '@/lib/resend';
 import { hasActiveAccess } from '@/lib/subscription-access';
@@ -11,7 +13,7 @@ import { collectReceipts, monthlyTaxForYear } from '@/lib/zra/rental-tax';
 import { deliverToTenant } from './deliver';
 import { attentionSummary, planTenantMessages, type AttentionSummary } from './planner';
 import { composeMessage, formatAmount, formatLongDate, KIND_LABELS, sanitizeAutomationSettings, ymd, type AutomationKind, type AutomationSettings } from './settings';
-import { AUTOMATION_SETTINGS, claimSend, verifiedOwnerEmail } from './store';
+import { AUTOMATION_SETTINGS, claimSend } from './store';
 
 export type RunSummary = {
     accounts: number;
@@ -30,7 +32,29 @@ type AccountResult = {
     limited: number;
     failed: number;
     briefing: boolean;
+    /** True when the run stopped at its deadline. The next run carries on. */
+    unfinished: boolean;
 };
+
+/**
+ * Accounts handled at once, and messages at once within an account. Kept small:
+ * sends within an account share one usage record, and email has a provider rate
+ * limit (sendEmail retries when it is hit).
+ */
+const ACCOUNT_CONCURRENCY = 3;
+const MESSAGE_CONCURRENCY = 3;
+
+/** Runs `task` over `items`, at most `limit` at a time, in order of starting. */
+async function forEachLimited<T>(items: T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length) {
+            const item = items[next++];
+            await task(item);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
 
 type TaxDue = { period: string; label: string; amount: number; dueDate: Date };
 
@@ -94,73 +118,85 @@ export function briefingEmailHtml(input: {
         ? [`K${formatAmount(tax.amount)} for ${escapeHtml(tax.label)} is due by ${formatLongDate(tax.dueDate)}. <a href="${appUrl()}/tax">Open the Tax page</a> to prepare and record your return.`]
         : [];
 
-    return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
-  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:#00144A;color:#ffffff;padding:24px;">
-      <div style="font-size:20px;font-weight:700;">Your Assetta briefing</div>
-      <div style="color:#cbd5e1;font-size:14px;margin-top:4px;">${formatLongDate(today)}</div>
-    </div>
-    <div style="padding:8px 24px 24px 24px;">
-      ${section('Sent for you today', sentRows)}
-      ${section('Needs your attention', problems)}
-      ${section('Rental tax', taxRows)}
-      ${section('Tenants in arrears', overdueRows)}
-      ${section('Leases ending in the next 30 days', leaseRows)}
-      ${section('Utility bills due', billRows)}
-      <p style="margin:28px 0 0 0;"><a href="${appUrl()}/dashboard" style="background:#F97420;color:#00144A;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block;">Open Assetta</a></p>
-    </div>
-    <div style="padding:16px 24px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">
-      You receive this because the owner briefing is on. <a href="${appUrl()}/automations">Change your automations</a>.
-    </div>
-  </div>
-</body></html>`;
+    const sections = [
+        section('Sent for you today', sentRows),
+        section('Needs your attention', problems),
+        section('Rental tax', taxRows),
+        section('Tenants in arrears', overdueRows),
+        section('Leases ending in the next 30 days', leaseRows),
+        section('Utility bills due', billRows),
+    ].join('');
+
+    return renderEmail({
+        eyebrow: 'Daily briefing',
+        heading: 'Your Assetta briefing',
+        subheading: formatLongDate(today),
+        bodyHtml: `${sections}<div style="height:20px;line-height:20px;font-size:0;">&nbsp;</div>`,
+        action: { label: 'Open Assetta', href: `${appUrl()}/dashboard` },
+        footerHtml: `You receive this because the owner briefing is on. <a href="${appUrl()}/automations" style="color:#00144A;">Change your automations</a>.`,
+    });
 }
 
-async function runForAccount(db: Firestore, uid: string, settings: AutomationSettings, today: Date): Promise<AccountResult | 'no-access'> {
+async function runForAccount(
+    db: Firestore,
+    uid: string,
+    settings: AutomationSettings,
+    today: Date,
+    deadline: number
+): Promise<AccountResult | 'no-access'> {
     const userRef = db.collection('users').doc(uid);
     const user = (await userRef.get()).data() as UserProfile | undefined;
     if (!user || !hasActiveAccess(user)) return 'no-access';
 
-    const [tenantSnapshot, propertySnapshot, billSnapshot, ownerEmail] = await Promise.all([
+    const [tenantSnapshot, propertySnapshot, billSnapshot, sender] = await Promise.all([
         userRef.collection('tenants').get(),
         userRef.collection('properties').get(),
         userRef.collection('utilitybills').get(),
-        verifiedOwnerEmail(uid),
+        getLandlordIdentity(db, uid),
     ]);
+    // The landlord's verified address, read once with their name.
+    const ownerEmail = sender.replyTo;
     const tenants = tenantSnapshot.docs.map((doc) => ({ ...(doc.data() as Tenant), id: doc.id }));
-    const result: AccountResult = { sent: [], limited: 0, failed: 0, briefing: false };
+    const result: AccountResult = { sent: [], limited: 0, failed: 0, briefing: false, unfinished: false };
 
-    for (const tenant of tenants) {
-        for (const message of planTenantMessages(tenant, settings, today)) {
-            const claim = await claimSend(db, uid, tenant.id, message.key);
-            if (!claim) continue;
+    const due = tenants.flatMap((tenant) => planTenantMessages(tenant, settings, today).map((message) => ({ tenant, message })));
 
-            const outcomes = await deliverToTenant({
-                db,
-                uid,
-                tenant,
-                kind: message.kind,
-                text: composeMessage(settings, message.kind, message.values),
-                channels: settings.channels,
-                replyTo: ownerEmail,
-                automationKey: `${tenant.id}|${message.key}`,
-            });
-
-            if (outcomes.some((outcome) => outcome.sent)) {
-                await claim.update({ status: 'sent', channels: outcomes.filter((o) => o.sent).map((o) => o.channel), sentAt: new Date().toISOString() });
-                result.sent.push({ tenantName: tenant.name, kind: message.kind });
-            } else {
-                // Nothing went out, so free the claim and try again tomorrow if still relevant.
-                await claim.delete();
-                if (outcomes.some((outcome) => outcome.limited)) result.limited++;
-                else if (outcomes.length > 0) result.failed++;
-            }
+    await forEachLimited(due, MESSAGE_CONCURRENCY, async ({ tenant, message }) => {
+        // Never start a message the function might not live to finish: its claim
+        // would stay at 'sending' and the message would never be retried.
+        if (Date.now() > deadline) {
+            result.unfinished = true;
+            return;
         }
-    }
 
-    if (settings.ownerDigest.enabled && ownerEmail) {
+        const claim = await claimSend(db, uid, tenant.id, message.key);
+        if (!claim) return;
+
+        const outcomes = await deliverToTenant({
+            db,
+            uid,
+            tenant,
+            kind: message.kind,
+            text: composeMessage(settings, message.kind, message.values),
+            channels: settings.channels,
+            replyTo: ownerEmail,
+            automationKey: `${tenant.id}|${message.key}`,
+            sender,
+        });
+
+        if (outcomes.some((outcome) => outcome.sent)) {
+            await claim.update({ status: 'sent', channels: outcomes.filter((o) => o.sent).map((o) => o.channel), sentAt: new Date().toISOString() });
+            result.sent.push({ tenantName: tenant.name, kind: message.kind });
+        } else {
+            // Nothing went out, so free the claim and try again tomorrow if still relevant.
+            await claim.delete();
+            if (outcomes.some((outcome) => outcome.limited)) result.limited++;
+            else if (outcomes.length > 0) result.failed++;
+        }
+    });
+
+    // The briefing waits until every message for the day has been handled.
+    if (settings.ownerDigest.enabled && ownerEmail && !result.unfinished && Date.now() <= deadline) {
         const properties = propertySnapshot.docs.map((doc) => ({ ...(doc.data() as Property), id: doc.id }));
         const bills = billSnapshot.docs.map((doc) => ({ ...(doc.data() as UtilityBill), id: doc.id }));
         const attention = attentionSummary(tenants, bills, today);
@@ -211,19 +247,22 @@ export async function runDailyAutomations(now = new Date(), budgetMs = 240_000):
         errors: 0,
     };
 
-    for (const account of accounts.docs) {
-        if (Date.now() - started > budgetMs) {
+    const deadline = started + budgetMs;
+
+    await forEachLimited(accounts.docs, ACCOUNT_CONCURRENCY, async (account) => {
+        if (Date.now() > deadline) {
             summary.unfinished++;
-            continue;
+            return;
         }
 
         try {
-            const result = await runForAccount(db, account.id, sanitizeAutomationSettings(account.data()), today);
+            const result = await runForAccount(db, account.id, sanitizeAutomationSettings(account.data()), today, deadline);
             if (result === 'no-access') {
                 summary.skippedNoAccess++;
-                continue;
+                return;
             }
             summary.processed++;
+            if (result.unfinished) summary.unfinished++;
             summary.messagesSent += result.sent.length;
             summary.limited += result.limited;
             summary.failed += result.failed;
@@ -232,7 +271,7 @@ export async function runDailyAutomations(now = new Date(), budgetMs = 240_000):
             summary.errors++;
             console.error(`[Automations] Run failed for one account:`, error);
         }
-    }
+    });
 
     return summary;
 }

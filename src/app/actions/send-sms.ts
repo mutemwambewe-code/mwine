@@ -6,6 +6,7 @@ import { smsParts } from '@/lib/pricing';
 import { sendSmsMessage, type SmsResult } from '@/lib/sms';
 import { reserveUsage } from '@/lib/usage';
 import { recordSmsLookup } from '@/lib/automation/deliver';
+import { recordSmsContact } from '@/lib/sms-routing';
 
 const MAX_MESSAGE_LENGTH = 1600;
 
@@ -48,9 +49,14 @@ export async function sendTenantSms(idToken: string, tenantId: string, message: 
     return result;
   }
 
-  if (typeof logId === 'string' && /^[\w-]{1,100}$/.test(logId)) {
-    const providerId = result.response?.SMSMessageData?.Recipients?.[0]?.messageId;
-    await recordSmsLookup(getAdminDb(), providerId, uid, logId).catch((error) => console.error('[SMS] Could not record delivery lookup:', error));
-  }
+  const db = getAdminDb();
+  const providerId = result.response?.SMSMessageData?.Recipients?.[0]?.messageId;
+  await Promise.all([
+    // Lets a reply from this number find its way back to this account.
+    recordSmsContact(db, phone, uid, tenantId),
+    typeof logId === 'string' && /^[\w-]{1,100}$/.test(logId)
+      ? recordSmsLookup(db, providerId, uid, logId).catch((error) => console.error('[SMS] Could not record delivery lookup:', error))
+      : Promise.resolve(),
+  ]);
   return result;
 }

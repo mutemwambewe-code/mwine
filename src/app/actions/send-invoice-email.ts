@@ -2,44 +2,128 @@
 
 import type { Invoice } from '@/lib/types';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { generateInvoiceEmailHTML, isResendConfigured, sendEmail, sendEmailBatch } from '@/lib/resend';
+import { isResendConfigured, sendEmail, sendEmailBatch, type EmailMessage } from '@/lib/resend';
 import { getSubscribedUid } from '@/lib/server-auth';
 import { reserveUsage } from '@/lib/usage';
+import {
+  documentUrl,
+  getLandlordIdentity,
+  newDocumentToken,
+  saveDocuments,
+  type LandlordIdentity,
+  type StoredDocument,
+} from '@/lib/documents/store';
+import { invoiceEmailHtml } from '@/lib/email/invoice-email';
+import type { InvoiceDocument } from '@/lib/pdf/documents';
+import { invoiceNumber } from '@/lib/rent-payment-details';
 
 const MAX_BULK_EMAILS = 500;
 const NOT_AUTHORISED_MESSAGE = 'You can only email invoices to your own tenants, on an active subscription.';
+const DOC_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+type Recipient = { invoice: Invoice; tenantEmail: string };
+type SavedInvoice = InvoiceDocument['invoice'];
 
 function normaliseEmail(email: unknown): string {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }
 
+function text(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+/** A bounded copy of a stored invoice, which is what gets emailed and kept. */
+function toSavedInvoice(id: string, data: Record<string, any>): SavedInvoice {
+  const items = Array.isArray(data.items) ? data.items.slice(0, 50) : [];
+  return {
+    id,
+    issueDate: text(data.issueDate, 40),
+    dueDate: text(data.dueDate, 40),
+    items: items.map((item: any) => ({
+      description: text(item?.description, 300),
+      amount: Number.isFinite(Number(item?.amount)) ? Number(item.amount) : 0,
+    })),
+    totalAmount: Number.isFinite(Number(data.totalAmount)) ? Number(data.totalAmount) : 0,
+    notes: text(data.notes, 2000) || undefined,
+    tenantName: text(data.tenantName, 120),
+    propertyName: text(data.propertyName, 120),
+  };
+}
+
 /**
- * Confirms the caller has an active subscription and that every address is the
- * one on file for that invoice's tenant, in the caller's own account. Without
- * this, these actions could send email from Assetta to any address. Returns the
- * caller's UID when the send may go ahead.
+ * Confirms the caller has an active subscription, that every address is the one
+ * on file for that invoice's tenant in the caller's own account, and that every
+ * invoice is saved in that account. Without this, these actions could send email
+ * from Assetta to any address. Returns the saved invoices, which are used instead
+ * of the copies the browser sent, so the email always matches the record.
  */
-async function canEmailRecipients(
+async function authoriseRecipients(
   idToken: string,
-  recipients: { invoice: Invoice; tenantEmail: string }[]
-): Promise<string | null> {
+  recipients: Recipient[]
+): Promise<{ uid: string; invoices: SavedInvoice[] } | null> {
   const uid = await getSubscribedUid(idToken);
   if (!uid) return null;
 
-  try {
-    const db = getAdminDb();
-    const tenants = db.collection('users').doc(uid).collection('tenants');
-    const snapshots = await db.getAll(...recipients.map((r) => tenants.doc(r.invoice.tenantId)));
-
-    const allOnFile = snapshots.every((snapshot, index) => {
-      const onFile = normaliseEmail(snapshot.data()?.email);
-      return onFile !== '' && onFile === normaliseEmail(recipients[index].tenantEmail);
-    });
-    return allOnFile ? uid : null;
-  } catch (error) {
-    console.error('[Resend Action] Recipient check failed:', error);
+  const ids = recipients.map((r) => ({ tenantId: r.invoice?.tenantId, invoiceId: r.invoice?.id }));
+  if (ids.some(({ tenantId, invoiceId }) => !DOC_ID_PATTERN.test(String(tenantId)) || !DOC_ID_PATTERN.test(String(invoiceId)))) {
     return null;
   }
+
+  try {
+    const db = getAdminDb();
+    const account = db.collection('users').doc(uid);
+    const [tenantSnapshots, invoiceSnapshots] = await Promise.all([
+      db.getAll(...ids.map(({ tenantId }) => account.collection('tenants').doc(tenantId))),
+      db.getAll(...ids.map(({ invoiceId }) => account.collection('invoices').doc(invoiceId))),
+    ]);
+
+    const invoices: SavedInvoice[] = [];
+    for (let index = 0; index < recipients.length; index++) {
+      const onFile = normaliseEmail(tenantSnapshots[index].data()?.email);
+      const saved = invoiceSnapshots[index].data();
+      if (onFile === '' || onFile !== normaliseEmail(recipients[index].tenantEmail)) return null;
+      if (!saved || saved.tenantId !== ids[index].tenantId) return null;
+      invoices.push(toSavedInvoice(ids[index].invoiceId, saved));
+    }
+    return { uid, invoices };
+  } catch (error) {
+    console.error('[Invoice email] Recipient check failed:', error);
+    return null;
+  }
+}
+
+function subjectFor(invoice: SavedInvoice, customSubject?: string): string {
+  const custom = typeof customSubject === 'string' ? customSubject.replace(/[\r\n]+/g, ' ').trim().slice(0, 150) : '';
+  return custom || `Invoice ${invoiceNumber(invoice.id)} for ${invoice.propertyName}`;
+}
+
+/** Saves the PDF copies first, then builds each email with its download link. */
+async function prepareEmails(
+  uid: string,
+  identity: LandlordIdentity,
+  entries: { invoice: SavedInvoice; tenantEmail: string; customSubject?: string }[]
+): Promise<EmailMessage[]> {
+  const createdAt = new Date().toISOString();
+  const documents = entries.map((entry) => {
+    const data: InvoiceDocument = {
+      invoice: entry.invoice,
+      tenantEmail: entry.tenantEmail.trim(),
+      landlordName: identity.name,
+      payment: identity.payment,
+    };
+    const record: StoredDocument = { uid, kind: 'invoice', createdAt, data };
+    return { token: newDocumentToken(), record, data };
+  });
+
+  // Without the saved copy the link would not work, so the email goes without it.
+  const saved = await saveDocuments(getAdminDb(), documents.map(({ token, record }) => ({ token, record })));
+
+  return documents.map(({ token, data }, index) => ({
+    to: [entries[index].tenantEmail.trim()],
+    subject: subjectFor(data.invoice, entries[index].customSubject),
+    html: invoiceEmailHtml({ ...data, pdfUrl: saved ? documentUrl(token) : undefined, canReply: Boolean(identity.replyTo) }),
+    ...(identity.replyTo ? { replyTo: identity.replyTo } : {}),
+  }));
 }
 
 export interface SendEmailResponse {
@@ -53,6 +137,7 @@ export interface BulkSendEmailItem {
   invoice: Invoice;
   tenantEmail: string;
   customSubject?: string;
+  /** Ignored: the notes saved on the invoice are what get sent. */
   customNotes?: string;
 }
 
@@ -74,7 +159,7 @@ export async function sendInvoiceEmail(
   invoice: Invoice,
   tenantEmail: string,
   customSubject?: string,
-  customNotes?: string
+  _customNotes?: string
 ): Promise<SendEmailResponse> {
   if (!tenantEmail || !tenantEmail.trim()) {
     return {
@@ -84,24 +169,26 @@ export async function sendInvoiceEmail(
     };
   }
 
-  const uid = await canEmailRecipients(idToken, [{ invoice, tenantEmail }]);
-  if (!uid) {
+  const authorised = await authoriseRecipients(idToken, [{ invoice, tenantEmail }]);
+  if (!authorised) {
     return { success: false, message: NOT_AUTHORISED_MESSAGE, resendConfigured: isResendConfigured() };
   }
+  const { uid, invoices } = authorised;
 
   const reservation = await reserveUsage(uid, 'email', 1);
   if (!reservation.allowed) {
     return { success: false, message: reservation.message, resendConfigured: isResendConfigured() };
   }
 
-  const subject = customSubject || `Invoice #${invoice.id.slice(0, 8)} from Assetta for ${invoice.propertyName}`;
-  const html = generateInvoiceEmailHTML(invoice, tenantEmail, customNotes);
-
-  const res = await sendEmail({
-    to: [tenantEmail.trim()],
-    subject,
-    html,
-  });
+  let res: Awaited<ReturnType<typeof sendEmail>>;
+  try {
+    const identity = await getLandlordIdentity(getAdminDb(), uid);
+    const [message] = await prepareEmails(uid, identity, [{ invoice: invoices[0], tenantEmail, customSubject }]);
+    res = await sendEmail(message);
+  } catch (error) {
+    console.error('[Invoice email] Could not send invoice:', error);
+    res = { success: false, message: 'The invoice could not be sent. Please try again.', resendConfigured: isResendConfigured() };
+  }
   if (!res.success) await reservation.release();
 
   return {
@@ -130,8 +217,8 @@ export async function sendBulkInvoiceEmails(
     };
   }
 
-  const uid = items.length > MAX_BULK_EMAILS ? null : await canEmailRecipients(idToken, items);
-  if (!uid) {
+  const authorised = items.length > MAX_BULK_EMAILS ? null : await authoriseRecipients(idToken, items);
+  if (!authorised) {
     return {
       success: false,
       totalCount: items.length,
@@ -141,15 +228,16 @@ export async function sendBulkInvoiceEmails(
       resendConfigured: isResendConfigured(),
     };
   }
+  const { uid, invoices } = authorised;
 
   if (!isResendConfigured()) {
-    console.warn('[Resend Action] RESEND_API_KEY is missing for bulk email sending.');
+    console.warn('[Invoice email] RESEND_API_KEY is missing for bulk email sending.');
     return {
       success: false,
       totalCount: items.length,
       successCount: 0,
       failCount: items.length,
-      message: 'RESEND_API_KEY is not configured in environment variables. Please set RESEND_API_KEY in server environment settings.',
+      message: 'Email sending is not configured on the server yet.',
       resendConfigured: false,
     };
   }
@@ -167,13 +255,13 @@ export async function sendBulkInvoiceEmails(
   }
 
   try {
-    const results = await sendEmailBatch(
-      items.map((item) => ({
-        to: [item.tenantEmail.trim()],
-        subject: item.customSubject || `Invoice from Assetta for ${item.invoice.propertyName}`,
-        html: generateInvoiceEmailHTML(item.invoice, item.tenantEmail, item.customNotes),
-      }))
+    const identity = await getLandlordIdentity(getAdminDb(), uid);
+    const messages = await prepareEmails(
+      uid,
+      identity,
+      items.map((item, index) => ({ invoice: invoices[index], tenantEmail: item.tenantEmail, customSubject: item.customSubject }))
     );
+    const results = await sendEmailBatch(messages);
 
     const details = results.map((result, index) => ({
       tenantEmail: items[index].tenantEmail,
@@ -201,14 +289,14 @@ export async function sendBulkInvoiceEmails(
       resendConfigured: true,
     };
   } catch (error: any) {
-    console.error('[Resend Action] Unhandled exception in sendBulkInvoiceEmails:', error);
+    console.error('[Invoice email] Unhandled exception in sendBulkInvoiceEmails:', error);
     await reservation.release();
     return {
       success: false,
       totalCount: items.length,
       successCount: 0,
       failCount: items.length,
-      message: `Bulk email failed: ${error?.message || 'Unknown error'}`,
+      message: 'Bulk email failed. Please try again.',
       resendConfigured: isResendConfigured(),
     };
   }
