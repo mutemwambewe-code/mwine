@@ -1,4 +1,4 @@
-import { Home, Users, MessageSquare, BarChart, Settings, type LucideIcon, Building, ReceiptText } from 'lucide-react';
+import { Home, Users, MessageSquare, BarChart, Settings, type LucideIcon, Building, ReceiptText, Landmark } from 'lucide-react';
 
 export type NavLink = {
   href: string;
@@ -14,6 +14,7 @@ export const navLinks: NavLink[] = [
   { href: '/utilities', label: 'Utilities', icon: ReceiptText },
   { href: '/communication', label: 'Communication', icon: MessageSquare },
   { href: '/reports', label: 'Reports', icon: BarChart },
+  { href: '/tax', label: 'Tax', icon: Landmark },
 ];
 
 export const settingsLink: NavLink = {

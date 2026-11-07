@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getUidFromRequest } from '@/lib/server-auth';
+import { activateSubscriptionForPayment } from '@/lib/subscription-activation';
 
 export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
@@ -9,8 +11,31 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ success: false, message: 'Missing reference' }, { status: 400 });
     }
 
+    const uid = await getUidFromRequest(req);
+    if (!uid) {
+        return NextResponse.json({ success: false, message: 'Please sign in again.' }, { status: 401 });
+    }
+
     const adminDb = getAdminDb();
+    let ownsPayment = false;
     try {
+        const paymentDocRef = adminDb.collection('payments').doc(reference);
+        const paymentDoc = await paymentDocRef.get();
+
+        const currentData = paymentDoc.data();
+
+        // Someone else's payment is reported the same way as one that does not exist.
+        if (!paymentDoc.exists || currentData?.userId !== uid) {
+            return NextResponse.json({ success: false, message: 'Transaction record not found' }, { status: 404 });
+        }
+
+        ownsPayment = true;
+
+        // Each payment activates once. Repeat calls report success but change nothing.
+        if (currentData?.activatedAt) {
+            return NextResponse.json({ success: true, status: 'successful', message: 'Subscription activated.' });
+        }
+
         // verify with Lenco
         // Use secret key for server-to-server verification
         const apiKey = process.env.LENCO_SECRET_KEY;
@@ -20,9 +45,10 @@ export async function GET(req: NextRequest) {
         }
 
         const isSandbox = process.env.LENCO_IS_SANDBOX === 'true';
+        const encodedReference = encodeURIComponent(reference);
         const lencoUrl = isSandbox
-            ? `https://sandbox.lenco.co/access/v2/collections/status/${reference}`
-            : `https://api.lenco.co/access/v2/collections/status/${reference}`;
+            ? `https://sandbox.lenco.co/access/v2/collections/status/${encodedReference}`
+            : `https://api.lenco.co/access/v2/collections/status/${encodedReference}`;
 
         const response = await fetch(lencoUrl, {
             method: 'GET',
@@ -32,7 +58,13 @@ export async function GET(req: NextRequest) {
             }
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+
+        // Lenco has no collection under this reference: the payment window was
+        // closed before any details were submitted, so there is nothing to wait for.
+        if (response.status === 404) {
+            return NextResponse.json({ success: false, status: 'not_started', message: 'No payment was started.' });
+        }
 
         if (!response.ok) {
             console.error('[Verify API] Lenco fetch failed:', data);
@@ -43,75 +75,56 @@ export async function GET(req: NextRequest) {
         const lencoStatus = data.data?.status;
         const paymentData = data.data;
 
-        const paymentDocRef = adminDb.collection('payments').doc(reference);
-        const paymentDoc = await paymentDocRef.get();
+        if (lencoStatus === 'successful') {
+            const outcome = await activateSubscriptionForPayment(adminDb, reference, {
+                amount: paymentData.amount,
+                currency: paymentData.currency,
+                providerId: paymentData.id,
+            });
 
-        if (!paymentDoc.exists) {
-            return NextResponse.json({ success: false, message: 'Transaction record not found' }, { status: 404 });
+            if (outcome === 'activated' || outcome === 'already_activated') {
+                return NextResponse.json({ success: true, status: 'successful', message: 'Subscription activated.' });
+            }
+
+            if (outcome === 'underpaid') {
+                return NextResponse.json({
+                    success: false,
+                    status: 'rejected',
+                    message: 'This payment does not match the subscription price. Please contact support.'
+                });
+            }
+
+            return NextResponse.json({ success: false, message: 'User ID missing in record' }, { status: 400 });
         }
-
-        const currentData = paymentDoc.data();
 
         // Mapping Lenco status to our State Machine
         let nextStatus = currentData?.status;
-        if (lencoStatus === 'successful') nextStatus = 'successful';
-        else if (lencoStatus === 'failed') nextStatus = 'failed';
+        if (lencoStatus === 'failed') nextStatus = 'failed';
         else if (lencoStatus === 'pending') nextStatus = 'pending';
 
         // Update the payment record
         await paymentDocRef.update({
             status: nextStatus,
-            providerReference: paymentData.id || null,
+            providerReference: paymentData?.id || null,
+            ...(lencoStatus === 'failed' && paymentData?.reasonForFailure
+                ? { error: String(paymentData.reasonForFailure) }
+                : {}),
             updatedAt: new Date().toISOString()
         });
 
-        if (nextStatus !== 'successful') {
-            return NextResponse.json({
-                success: false,
-                status: nextStatus,
-                message: `Payment is ${nextStatus}. Please complete the prompt on your phone.`
-            });
-        }
-
-        // Double check: If already successful in our DB, we might have already activated subscription (via webhook)
-        // But for redundancy, we activate here too if not already done.
-
-        const userId = currentData?.userId;
-        if (!userId || userId === 'unknown') {
-            return NextResponse.json({ success: false, message: 'User ID missing in record' }, { status: 400 });
-        }
-
-        // Activate Subscription
-        const startDate = new Date();
-        const endDate = new Date();
-        endDate.setDate(endDate.getDate() + 30);
-
-        // Update user's subscription status - write to both for safety or clear old one
-        await adminDb.collection('users').doc(userId).set({
-            subscription_status: 'ACTIVE',
-            subscriptionStatus: 'ACTIVE', // Also set the camelCase variant for safety
-            current_period_end: endDate.toISOString(),
-            subscriptionEndDate: endDate.toISOString(), // Also set for safety
-            updatedAt: new Date().toISOString()
-        }, { merge: true });
-
-        await adminDb.collection('users').doc(userId).collection('subscriptions').add({
-            status: 'active',
-            plan: 'pro',
-            currentPeriodStart: startDate.toISOString(),
-            currentPeriodEnd: endDate.toISOString(),
-            providerId: paymentData.id,
-            reference: reference,
-            amount: paymentData.amount,
-            currency: paymentData.currency,
-            createdAt: new Date().toISOString()
+        return NextResponse.json({
+            success: false,
+            status: nextStatus,
+            message: nextStatus === 'failed'
+                ? 'This payment was not completed.'
+                : 'Waiting for confirmation from your mobile money provider.'
         });
 
     } catch (error) {
         console.error('Verification error:', error);
 
         // Try to mark as failed if it was a verification error
-        if (reference) {
+        if (ownsPayment) {
             try {
                 await adminDb.collection('payments').doc(reference).update({
                     status: 'failed',

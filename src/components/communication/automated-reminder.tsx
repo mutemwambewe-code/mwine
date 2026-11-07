@@ -25,7 +25,8 @@ import type { Tenant } from '@/lib/types';
 import { useProperties } from '../properties/property-provider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { MessageTemplates } from './message-templates';
-import { sendSms } from '@/app/actions/send-sms';
+import { sendTenantSms } from '@/app/actions/send-sms';
+import { useUser } from '@/firebase';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 import { ScrollArea } from '../ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
@@ -67,6 +68,7 @@ const replacePlaceholders = (message: string, tenant?: Tenant): string => {
 export function AutomatedReminder({ message, setMessage }: AutomatedReminderProps) {
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const { user } = useUser();
   const { tenants } = useTenants();
   const { properties } = useProperties();
   const { addMessageLog, updateMessageStatus } = useMessageLog();
@@ -161,6 +163,18 @@ export function AutomatedReminder({ message, setMessage }: AutomatedReminderProp
       return;
     }
 
+    if (!user) {
+      toast({
+        variant: "destructive",
+        title: "Not signed in",
+        description: "Please sign in again to send messages."
+      });
+      setIsSending(false);
+      return;
+    }
+
+    const idToken = await user.getIdToken();
+
     let allSuccessful = true;
     let firstErrorMessage = '';
 
@@ -179,7 +193,7 @@ export function AutomatedReminder({ message, setMessage }: AutomatedReminderProp
         status: 'Sending...'
       });
 
-      const res = await sendSms([tenant.phone], personalizedMessage);
+      const res = await sendTenantSms(idToken, tenant.id, personalizedMessage);
 
       if (!res.success) {
         allSuccessful = false;

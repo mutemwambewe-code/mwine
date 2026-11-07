@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, ReactNode, useEffect, useState } from 'react';
 import { useUser, useFirestore, useDoc } from '@/firebase';
 import { UserProfile } from '@/lib/types';
+import { isPaidAccessCurrent, isTrialCurrent } from '@/lib/subscription-access';
 import { doc } from 'firebase/firestore';
 
 interface SubscriptionState {
@@ -14,6 +15,8 @@ interface SubscriptionState {
   isActive: boolean;
   isGated: boolean;
   isAdmin: boolean;
+  /** A new account that has not used its one free trial. */
+  isTrialAvailable: boolean;
 }
 
 interface SubscriptionContextType {
@@ -52,6 +55,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         isActive: false,
         isGated: false,
         isAdmin: false,
+        isTrialAvailable: false,
         trial_end_date: null,
         current_period_end: null,
       };
@@ -59,8 +63,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
     const status = userProfile.subscription_status;
     const isAdmin = userProfile.role === 'ADMIN';
-    const isTrial = status === 'TRIAL';
-    const isActive = status === 'ACTIVE' || isAdmin;
+    const isTrial = isTrialCurrent(userProfile);
+    const isActive = isAdmin || isPaidAccessCurrent(userProfile);
 
     // Determine if user should be gated
     // Gated if not active AND not trialing
@@ -73,6 +77,9 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       isActive,
       isGated,
       isAdmin,
+      // Signup writes equal dates. The server moves the end date when a trial starts.
+      isTrialAvailable:
+        status === 'INACTIVE' && !userProfile.current_period_end && userProfile.trial_start_date === userProfile.trial_end_date,
       trial_end_date: userProfile.trial_end_date,
       current_period_end: userProfile.current_period_end,
     };

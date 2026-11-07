@@ -15,6 +15,7 @@ import { Calendar } from '../ui/calendar';
 import { CalendarIcon, Loader2, Plus, Trash2, Send, AlertTriangle, Users, ChevronsUpDown, Check, X, ChevronDown } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { useTenants } from '../tenants/tenant-provider';
+import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import type { Tenant } from '@/lib/types';
@@ -52,6 +53,7 @@ type FormData = z.infer<typeof formSchema>;
 
 export function InvoiceComposer() {
   const { tenants, addInvoice, isInitialized } = useTenants();
+  const { user } = useUser();
   const { properties } = useProperties();
   const { toast } = useToast();
   const [isSending, setIsSending] = useState(false);
@@ -203,10 +205,12 @@ export function InvoiceComposer() {
     }
 
     if (bulkItems.length > 0) {
+      const idToken = (await user?.getIdToken()) ?? '';
+
       if (bulkItems.length === 1) {
         // Single invoice send
         const single = bulkItems[0];
-        const res = await sendInvoiceEmail(single.invoice, single.tenantEmail, undefined, single.customNotes);
+        const res = await sendInvoiceEmail(idToken, single.invoice, single.tenantEmail, undefined, single.customNotes);
         if (res.success) {
           toast({
             title: "Invoice Sent via Resend",
@@ -227,7 +231,7 @@ export function InvoiceComposer() {
         }
       } else {
         // Bulk invoice send using Resend Batch API
-        const bulkRes = await sendBulkInvoiceEmails(bulkItems);
+        const bulkRes = await sendBulkInvoiceEmails(idToken, bulkItems);
         if (bulkRes.success) {
           toast({
             title: "Resend Bulk Invoices Dispatched",

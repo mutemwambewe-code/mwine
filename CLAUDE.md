@@ -1,0 +1,71 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Assetta is a high-ticket, flagship property management product for Zambian landlords, live at assetta.site. Keep copy and design premium, and never position it as cheap software. It is a Next.js 15 App Router app on Vercel, using Firebase Auth and Firestore (project `studio-1238223014-799ca`), Lenco for mobile money payments, Africa's Talking for SMS, and Resend for email. The README is the Firebase Studio starter text, and `docs/blueprint.md` uses an old name (PropEase Zambia), so neither describes the current app.
+
+## Commands
+
+`bun.lock` is the only lockfile, so use Bun for dependency changes. npm would create a competing lockfile.
+
+```sh
+bun install
+bun run dev        # next dev on port 3000
+bun run build
+bun run lint
+npx tsc --noEmit --types node
+firebase deploy --only firestore:rules
+```
+
+- There is no test runner yet.
+- `next.config.js` ignores TypeScript and ESLint errors during builds, so a passing build proves neither. Run them separately.
+- Use `--types node` for typechecking. Plain `bun run typecheck` stops at an unrelated `minimatch` types error (TS2688) before it checks any code, so it reports almost nothing.
+- Errors under `.next/types/` come from generated files, including the empty `%5BpropertyId%5D` and `%5BtenantId%5D` page files. Look for errors under `src/`.
+- Firestore rules do not deploy with the app. They are live only after the deploy command above.
+
+## Architecture
+
+**Client side.** Pages are client components. `ClientProviders` wraps every route, including `/login` and `/signup`, in the Firebase, subscription, property, tenant, template, message log and utility providers, then in `AppLayout`. `AppLayout` sends signed-out visitors to `/login` and gated users to `/billing`. Any new public page must be exempted there or it will redirect. `/` is the public landing page, which sends signed-in users to `/dashboard`.
+
+**Data.** Almost everything is under `users/{uid}/...` (properties, tenants, invoices, messagelogs, templates, utilitybills, leases, maintenance_tickets, vendors, tax_returns, payments, subscriptions). Providers in `src/components/*/*-provider.tsx` read and write these directly with the Firebase client SDK, so `firestore.rules` is the real access control. The top-level `payments` collection is server-only and has no rule, so clients are denied.
+
+**Server boundary.** Route handlers in `src/app/api` and actions in `src/app/actions` use the Admin SDK (`src/lib/firebase-admin.ts`), which bypasses the rules. Every function exported from a `'use server'` file is a public endpoint, so each one must verify its caller:
+- Server actions take an `idToken` argument, sent by the client from `user.getIdToken()`, and check it with `verifyIdToken` or `getSubscribedUid` in `src/lib/server-auth.ts`.
+- Route handlers use `getUidFromRequest`, and the client sends `authHeaders(user)` from `src/lib/auth-headers.ts`.
+- Take the user ID from the verified token, never from the request body or query.
+- Keep helpers that must not be public, such as `src/lib/sms.ts`, outside `'use server'` files.
+
+**Subscriptions.** `hasActiveAccess` in `src/lib/subscription-access.ts` is the one access rule, used by both `useSubscription` and the server. It includes a 3 day grace period after `current_period_end`. An `ACTIVE` user with no end date counts as granted by hand and does not expire. Only the server may write role and subscription fields, which the rules enforce.
+
+**Payments.** The client calls `/api/payments/initiate`, which creates a `payments/{reference}` record with a server-generated reference. The Lenco widget collects the payment. Then `/api/payments/verify` (polled by the client) and `/api/lenco/webhook` (called by Lenco) both go through `activateSubscriptionForPayment` in `src/lib/subscription-activation.ts`, a transaction that activates each payment once and rejects underpayment. Client-sent amounts are never trusted.
+
+**Pricing.** `src/lib/pricing.ts` is the only source of prices. `/api/payments/initiate` quotes from the real unit count in the account, and `activateSubscriptionForPayment` checks the paid amount against that quote. SMS and email allowances are enforced by `reserveUsage` in `src/lib/usage.ts`, which also blocks sending when an account has more units than it paid for. The `billing_profiles`, `usage`, `trial_grants`, `zra_connections`, `zra_device_claims` and `smart_invoices` collections have no rules, so only the server can reach them.
+
+**Trial.** New accounts stay `INACTIVE` until `/verify-email` calls `/api/subscription/trial`, which requires a verified email and allows one trial per account.
+
+**Tax.** `src/lib/zra/rental-tax.ts` holds the rental tax rates and is the first thing to update after a Budget. ZRA has no public filing API, so landlords file on TaxOnline and record the reference in `users/{uid}/tax_returns`. Smart Invoice stays switched off until `ZRA_VSDC_BASE_URL` is set. See `docs/zra-smart-invoice.md`.
+
+**Owner access.** `role: 'ADMIN'` gives free, unlimited access. `node scripts/grant-owner.mjs` lists admins, and passing a verified email makes that account the only one.
+
+**Webhooks.**
+- `/api/lenco/webhook` verifies `X-Lenco-Signature` over the raw body. Read it with `req.text()` before parsing.
+- `/api/messaging/webhook` (Africa's Talking, which does not sign requests) requires `?token=` to match `AFRICASTALKING_WEBHOOK_TOKEN`.
+
+**Email.** User-supplied text in email HTML must go through `escapeHtml` from `src/lib/html.ts`.
+
+## Data model quirks
+
+- Tenants link to properties mainly by property name (`Tenant.property`). `propertyId` is optional, and older tenants may not have it.
+- `Property.units` is a count. There is no list of units.
+- `MaintenanceTicket` exists in the types and rules, but no UI uses it yet.
+- `src/dataconnect-generated` and `dataconnect/` are starter output that the app does not use.
+
+## Environment variables
+
+Set on Vercel, and in `.env.local` for local work: `FIREBASE_SERVICE_ACCOUNT_KEY`, `LENCO_SECRET_KEY`, `LENCO_WEBHOOK_SIGNATURE_KEY`, `LENCO_IS_SANDBOX`, `NEXT_PUBLIC_LENCO_PUBLIC_KEY`, `NEXT_PUBLIC_LENCO_IS_SANDBOX`, `AFRICASTALKING_API_KEY`, `AFRICASTALKING_USERNAME`, `AFRICASTALKING_SENDER_ID`, `AFRICASTALKING_WEBHOOK_TOKEN`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NEXT_PUBLIC_APP_URL`. Optional: `ZRA_VSDC_BASE_URL` and `ZRA_VSDC_PROXY_TOKEN`.
+
+## Security
+
+The owner wants security reviewed at every stage, including on work that was not requested as security work. Fix problems in the code when you find them and report what changed. Deploying and changing production settings still need the owner's go-ahead.

@@ -2,15 +2,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { findUserByPhoneNumber, addIncomingMessageToLog, updateMessageDeliveryStatus, findUserByLocalMessageId, getAdminDb } from '@/lib/firebase-admin';
+import { secretsMatch } from '@/lib/server-auth';
 
 // The main handler for POST requests from Africa's Talking
 export async function POST(req: NextRequest) {
+  // Africa's Talking does not sign its callbacks, so the callback URL carries a shared secret.
+  if (!secretsMatch(req.nextUrl.searchParams.get('token'), process.env.AFRICASTALKING_WEBHOOK_TOKEN)) {
+    return new NextResponse('Unauthorized', { status: 401 });
+  }
+
   try {
     const db = getAdminDb();
     const formData = await req.formData();
     const body = Object.fromEntries(formData.entries());
 
-    console.log('[Webhook] Received request from Africa\'s Talking with body:', body);
     
     // Check if it's an incoming message
     if (body.from && body.text) {
@@ -23,7 +28,7 @@ export async function POST(req: NextRequest) {
         revalidatePath(`/communication`);
         revalidatePath(`/tenants/${user.tenant.id}`);
       } else {
-        console.warn(`[Webhook] Received message from unknown number: ${from}`);
+        console.warn('[Webhook] Received message from an unknown number');
       }
     } 
     // Check if it's a delivery report
@@ -67,7 +72,7 @@ export async function POST(req: NextRequest) {
       console.log(`[Webhook] Received an event notification for message ID: ${body.id}. Awaiting delivery report.`);
     }
     else {
-      console.warn('[Webhook] Received an unhandled request format:', body);
+      console.warn('[Webhook] Received an unhandled request format');
     }
 
     // Africa's Talking expects a 200 OK response to acknowledge receipt
@@ -75,6 +80,6 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('[Webhook] Error processing request:', error);
-    return new NextResponse(`Error: ${error.message}`, { status: 500 });
+    return new NextResponse('Internal Error', { status: 500 });
   }
 }

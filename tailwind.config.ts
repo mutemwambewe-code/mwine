@@ -13,6 +13,10 @@ export default {
         body: ['"PT Sans"', 'sans-serif'],
       },
       colors: {
+        brand: {
+          navy: '#00144A',
+          orange: '#F97420',
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

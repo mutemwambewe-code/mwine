@@ -1,15 +1,18 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import Script from 'next/script';
+import { loadLencoSdk } from '@/lib/lenco-sdk';
 import { Button } from '@/components/ui/button';
 import { useUser } from '@/firebase/provider';
 import { Loader2 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { authHeaders } from '@/lib/auth-headers';
 import { useRouter } from 'next/navigation';
+import { formatKwacha, type PlanSelection } from '@/lib/pricing';
 
 interface LencoPaymentProps {
     amount: number;
+    plan: PlanSelection;
     email?: string;
     className?: string;
     reference: string;
@@ -28,6 +31,9 @@ interface LencoPaymentProps {
     onClose?: () => void;
 }
 
+const POLL_INTERVAL_MS = 5000;
+const POLL_LIMIT_MS = 3 * 60 * 1000;
+
 declare global {
     interface Window {
         LencoPay: any;
@@ -36,6 +42,7 @@ declare global {
 
 export function LencoPayment({
     amount,
+    plan,
     email,
     className,
     reference: initialReference,
@@ -54,8 +61,10 @@ export function LencoPayment({
     const [status, setStatus] = useState<'idle' | 'initiating' | 'pending' | 'verifying' | 'success' | 'failed'>('idle');
     const [currentReference, setCurrentReference] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [waitedTooLong, setWaitedTooLong] = useState(false);
     const hasAutoOpenedRef = useRef(false);
     const isInitiatingRef = useRef(false);
+    const verifyInFlightRef = useRef(false);
 
     // Sync reference only if idle
     useEffect(() => {
@@ -71,6 +80,23 @@ export function LencoPayment({
         }
     }, [user?.uid]);
 
+    // While a payment waits for confirmation, check quietly every few seconds, so a
+    // payment approved on the phone shows here without the user doing anything.
+    useEffect(() => {
+        if (status !== 'pending' || !currentReference) return;
+        setWaitedTooLong(false);
+        const startedAt = Date.now();
+        const timer = window.setInterval(() => {
+            if (Date.now() - startedAt > POLL_LIMIT_MS) {
+                window.clearInterval(timer);
+                setWaitedTooLong(true);
+                return;
+            }
+            verifyPayment(currentReference, { silent: true });
+        }, POLL_INTERVAL_MS);
+        return () => window.clearInterval(timer);
+    }, [status, currentReference]);
+
     // Auto-open payment widget for first time users
     useEffect(() => {
         if (autoOpen && !hasAutoOpenedRef.current && status === 'idle') {
@@ -85,12 +111,15 @@ export function LencoPayment({
     const checkStatus = async () => {
         if (!user?.uid) return;
         try {
-            const res = await fetch(`/api/payments/status?userId=${user.uid}`);
+            const res = await fetch('/api/payments/status', { headers: await authHeaders(user) });
             if (res.ok) {
                 const data = await res.json();
-                if (data.status === 'pending' || data.status === 'initiated') {
+                if (data.status === 'pending' && data.payment?.reference) {
+                    // Ask Lenco for the real outcome before showing anything, so a
+                    // payment that was cancelled or completed is not shown as waiting.
                     setCurrentReference(data.payment.reference);
                     setStatus('pending');
+                    verifyPayment(data.payment.reference, { silent: true });
                 }
             }
         } catch (err) {
@@ -125,16 +154,18 @@ export function LencoPayment({
         isInitiatingRef.current = true;
         setStatus('initiating');
         try {
+            // Load the widget first, so a blocked or slow script does not leave a
+            // pending payment record behind.
+            await loadLencoSdk();
+
             // 1. CREATE TRANSACTION IN DB
             const initRes = await fetch('/api/payments/initiate', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...(await authHeaders(user)) },
                 body: JSON.stringify({
-                    amount,
+                    plan,
                     mobileNumber: phone || "0970000000",
-                    provider: "MTN",
-                    reference: currentReference,
-                    userId: user?.uid
+                    provider: "MTN"
                 })
             });
 
@@ -145,8 +176,8 @@ export function LencoPayment({
             setCurrentReference(refToUse);
 
             // 2. OPEN WIDGET
-            if (typeof window === 'undefined' || !window.LencoPay) {
-                throw new Error("Payment SDK not loaded. Try refreshing.");
+            if (!window.LencoPay) {
+                await loadLencoSdk();
             }
 
             console.log("[LencoPayment] Initializing widget with ref:", refToUse);
@@ -156,7 +187,7 @@ export function LencoPayment({
                 key: publicKey,
                 reference: refToUse,
                 email: email || user?.email,
-                amount: amount,
+                amount: initData.amount,
                 currency: "ZMW",
                 customer: {
                     firstName: firstName || user?.displayName?.split(' ')[0] || 'Customer',
@@ -166,8 +197,7 @@ export function LencoPayment({
                 onSuccess: (response: any) => {
                     console.log("[LencoPayment] onSuccess:", response);
                     isInitiatingRef.current = false;
-                    setStatus('verifying');
-                    verifyPayment(response.reference);
+                    verifyPayment(response?.reference || refToUse);
                 },
                 onClose: () => {
                     console.log("[LencoPayment] onClose");
@@ -191,28 +221,51 @@ export function LencoPayment({
         }
     };
 
-    const verifyPayment = async (ref: string) => {
-        setStatus('verifying');
+    const verifyPayment = async (ref: string, { silent = false }: { silent?: boolean } = {}) => {
+        // One check at a time, so polling and a manual re-check never overlap.
+        if (verifyInFlightRef.current) return;
+        verifyInFlightRef.current = true;
+        if (!silent) setStatus('verifying');
         try {
-            const res = await fetch(`/api/payments/verify?reference=${ref}`);
-            const data = await res.json();
+            const res = await fetch(`/api/payments/verify?reference=${encodeURIComponent(ref)}`, { headers: await authHeaders(user) });
+            const data = await res.json().catch(() => ({}));
 
             if (res.ok && data.success) {
                 setStatus('success');
-                toast({ title: "Success!", description: "Subscription activated." });
+                setError(null);
+                toast({ title: "Payment confirmed", description: "Your subscription is active." });
                 if (onSuccess) onSuccess();
                 router.refresh();
-            } else {
-                setStatus('pending');
+                return;
+            }
+
+            // A payment that was declined, cancelled, never started or does not
+            // belong to this account is finished: stop waiting and allow a new attempt.
+            const finished = ['failed', 'rejected', 'not_started'].includes(data.status) || res.status === 404;
+            if (finished) {
+                setStatus('idle');
+                const message = data.status === 'not_started' || res.status === 404
+                    ? null
+                    : data.status === 'rejected'
+                        ? data.message
+                        : "This payment was not completed. You can try again whenever you're ready.";
+                setError(message);
+                if (message) toast({ title: "Payment not completed", description: message, variant: "destructive" });
+                return;
+            }
+
+            setStatus('pending');
+            if (!silent) {
                 toast({
-                    title: "Still Pending",
-                    description: data.message || "Still waiting for confirmation.",
-                    variant: "default"
+                    title: "Waiting for confirmation",
+                    description: "Approve the payment on your phone. This page updates by itself once it goes through.",
                 });
             }
         } catch (err) {
             setStatus('pending');
             console.error("[LencoPayment] verify error:", err);
+        } finally {
+            verifyInFlightRef.current = false;
         }
     };
 
@@ -234,24 +287,26 @@ export function LencoPayment({
                 ) : status === 'pending' ? (
                     'Re-check Payment'
                 ) : (
-                    `Pay K${amount}`
+                    `Pay ${formatKwacha(amount)}`
                 )}
             </Button>
 
             {status === 'pending' && (
                 <div className="flex flex-col gap-1 items-center">
-                    <p className="text-[10px] text-primary flex items-center gap-1">
-                        <Loader2 className="h-2 w-2 animate-spin" />
-                        Prompt sent to phone. Check your phone.
+                    <p className="text-[10px] text-primary flex items-center gap-1 text-center">
+                        {!waitedTooLong && <Loader2 className="h-2 w-2 animate-spin" />}
+                        {waitedTooLong
+                            ? "No confirmation yet. If you approved the payment, tap Re-check Payment."
+                            : "Waiting for confirmation from your mobile money provider."}
                     </p>
                     <button
                         onClick={() => {
                             setStatus('idle');
-                            setCurrentReference(`${initialReference}-${Date.now()}`); // Force new intent next time
+                            setError(null);
                         }}
                         className="text-[10px] text-muted-foreground underline"
                     >
-                        Try with different number
+                        Start a new payment
                     </button>
                 </div>
             )}

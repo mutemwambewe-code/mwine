@@ -1,10 +1,17 @@
 import { Resend } from 'resend';
 import type { Invoice } from '@/lib/types';
 import { format } from 'date-fns';
+import { escapeHtml } from '@/lib/html';
 
+/**
+ * Every email the app sends goes through this file. To change provider, replace
+ * the client and the bodies of sendEmail and sendEmailBatch. Callers never touch
+ * the provider directly. Firebase Auth emails are separate: they follow the SMTP
+ * settings in the Firebase console.
+ */
 let resendClient: Resend | null = null;
 
-export function getResendClient(): Resend {
+function getResendClient(): Resend {
   if (!resendClient) {
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) {
@@ -19,104 +26,79 @@ export function isResendConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim() !== '');
 }
 
-export function getFromEmailAddress(): string {
-  const envFrom = process.env.RESEND_FROM_EMAIL;
-  if (envFrom && envFrom.trim() !== '') {
-    const trimmed = envFrom.trim();
-    // Resend requires onboarding@resend.dev when using the free resend.dev test domain.
-    // If user passed e.g. "invoices@resend.dev" or "Assetta <invoices@resend.dev>", convert to onboarding@resend.dev
-    if (trimmed.includes('resend.dev') && !trimmed.includes('onboarding@resend.dev')) {
-      return trimmed.replace(/[\w.-]+@resend\.dev/i, 'onboarding@resend.dev');
-    }
-    return trimmed;
-  }
-  return 'Assetta Reminders <reminders@assetta.site>';
+function getFromEmailAddress(): string {
+  const envFrom = process.env.RESEND_FROM_EMAIL?.trim();
+  return envFrom || 'Assetta <reminders@assetta.site>';
 }
 
-export async function sendResendEmailWithFallback(params: {
+export interface EmailMessage {
   to: string[];
   subject: string;
   html: string;
-  customFrom?: string;
-}): Promise<{ success: boolean; message: string; data?: any; resendConfigured: boolean }> {
+}
+
+export interface EmailBatchResult {
+  id?: string;
+  error?: string;
+}
+
+const MISSING_KEY_MESSAGE = 'RESEND_API_KEY is missing in server environment variables.';
+
+export async function sendEmail(
+  message: EmailMessage & { customFrom?: string }
+): Promise<{ success: boolean; message: string; data?: { id: string } | null; resendConfigured: boolean }> {
   if (!isResendConfigured()) {
-    return {
-      success: false,
-      message: 'RESEND_API_KEY is missing in server environment variables. Please add RESEND_API_KEY in Vercel project settings.',
-      resendConfigured: false,
-    };
+    return { success: false, message: MISSING_KEY_MESSAGE, resendConfigured: false };
   }
 
-  const resend = getResendClient();
-  let primaryFrom = params.customFrom || getFromEmailAddress();
-
+  const { customFrom, ...content } = message;
   try {
-    const response = await resend.emails.send({
-      from: primaryFrom,
-      to: params.to,
-      subject: params.subject,
-      html: params.html,
+    const response = await getResendClient().emails.send({
+      from: customFrom || getFromEmailAddress(),
+      ...content,
     });
 
     if (response.error) {
-      const errorMsg = response.error.message || '';
-      console.warn(`[Resend] Send attempt with from="${primaryFrom}" failed: ${errorMsg}`);
-
-      // Fallback attempt if custom domain is unverified or resend.dev subaddress failed
-      if (
-        !primaryFrom.includes('onboarding@resend.dev') &&
-        (errorMsg.toLowerCase().includes('domain') ||
-          errorMsg.toLowerCase().includes('verify') ||
-          errorMsg.toLowerCase().includes('not verified') ||
-          errorMsg.toLowerCase().includes('resend.dev'))
-      ) {
-        const fallbackFrom = 'Assetta Reminders <onboarding@resend.dev>';
-        console.log(`[Resend] Attempting fallback with from="${fallbackFrom}"...`);
-        
-        const fallbackResponse = await resend.emails.send({
-          from: fallbackFrom,
-          to: params.to,
-          subject: params.subject,
-          html: params.html,
-        });
-
-        if (!fallbackResponse.error) {
-          return {
-            success: true,
-            message: `Email sent via Resend onboarding domain (${params.to.join(', ')}).`,
-            data: fallbackResponse.data,
-            resendConfigured: true,
-          };
-        } else {
-          return {
-            success: false,
-            message: `Resend Error: ${errorMsg}. Fallback error: ${fallbackResponse.error.message}`,
-            resendConfigured: true,
-          };
-        }
-      }
-
-      return {
-        success: false,
-        message: `Resend error: ${errorMsg}`,
-        resendConfigured: true,
-      };
+      console.error('[Email] Send failed:', response.error.message);
+      return { success: false, message: `Email error: ${response.error.message}`, resendConfigured: true };
     }
 
     return {
       success: true,
-      message: `Email successfully sent to ${params.to.join(', ')}`,
+      message: `Email successfully sent to ${content.to.join(', ')}`,
       data: response.data,
       resendConfigured: true,
     };
   } catch (err: any) {
-    console.error('[Resend] Unexpected exception during email dispatch:', err);
+    console.error('[Email] Unexpected exception during send:', err);
     return {
       success: false,
       message: `Email dispatch exception: ${err?.message || 'Unknown error'}`,
       resendConfigured: true,
     };
   }
+}
+
+/** Sends messages in provider-sized batches. Results line up with `messages`. */
+export async function sendEmailBatch(messages: EmailMessage[]): Promise<EmailBatchResult[]> {
+  const BATCH_SIZE = 100;
+  const from = getFromEmailAddress();
+  const results: EmailBatchResult[] = [];
+
+  for (let i = 0; i < messages.length; i += BATCH_SIZE) {
+    const slice = messages.slice(i, i + BATCH_SIZE);
+    const { data, error } = await getResendClient().batch.send(slice.map((m) => ({ from, ...m })));
+
+    if (error) {
+      console.error('[Email] Batch send failed:', error.message);
+    }
+    slice.forEach((_, index) => {
+      const id = data?.data?.[index]?.id;
+      results.push(id ? { id } : { error: error?.message || 'Failed to obtain email dispatch ID' });
+    });
+  }
+
+  return results;
 }
 
 export interface InvoiceEmailPayload {
@@ -127,8 +109,10 @@ export interface InvoiceEmailPayload {
 }
 
 export function generateInvoiceEmailHTML(invoice: Invoice, tenantEmail: string, customNotes?: string): string {
-  const { tenantName, propertyName, issueDate, dueDate, items, totalAmount, notes } = invoice;
-  const displayNotes = customNotes || notes;
+  const { issueDate, dueDate, items, totalAmount } = invoice;
+  const tenantName = escapeHtml(invoice.tenantName);
+  const propertyName = escapeHtml(invoice.propertyName);
+  const displayNotes = escapeHtml(customNotes || invoice.notes);
   const formattedIssue = issueDate ? format(new Date(issueDate), 'PPP') : format(new Date(), 'PPP');
   const formattedDue = dueDate ? format(new Date(dueDate), 'PPP') : 'Upon receipt';
 
@@ -275,7 +259,7 @@ export function generateInvoiceEmailHTML(invoice: Invoice, tenantEmail: string, 
             <div class="meta-col">
               <div class="meta-label">Billed To</div>
               <div class="meta-value">${tenantName}</div>
-              <div style="font-size:13px; color:#64748b; margin-top:2px;">${tenantEmail}</div>
+              <div style="font-size:13px; color:#64748b; margin-top:2px;">${escapeHtml(tenantEmail)}</div>
               <div style="font-size:13px; color:#64748b;">${propertyName}</div>
             </div>
             <div class="meta-col" style="text-align: right;">
@@ -295,7 +279,7 @@ export function generateInvoiceEmailHTML(invoice: Invoice, tenantEmail: string, 
             <tbody>
               ${items.map(item => `
                 <tr>
-                  <td>${item.description}</td>
+                  <td>${escapeHtml(item.description)}</td>
                   <td class="amount-col">ZMW ${Number(item.amount || 0).toLocaleString()}</td>
                 </tr>
               `).join('')}

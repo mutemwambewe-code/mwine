@@ -1,29 +1,29 @@
-import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
+import { NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getLencoWebhookKeys, isValidLencoSignature } from '@/lib/lenco';
+import { activateSubscriptionForPayment } from '@/lib/subscription-activation';
 
 export async function POST(req: NextRequest) {
     try {
-        const body = await req.json();
+        const rawBody = await req.text();
         const signature = req.headers.get('x-lenco-signature');
-        const secretKey = process.env.LENCO_SECRET_KEY;
+        const signingKeys = getLencoWebhookKeys({
+            LENCO_WEBHOOK_SIGNATURE_KEY: process.env.LENCO_WEBHOOK_SIGNATURE_KEY,
+            LENCO_SECRET_KEY: process.env.LENCO_SECRET_KEY,
+        });
 
-        if (!secretKey) {
-            console.error('[Webhook] LENCO_SECRET_KEY not set');
+        if (signingKeys.length === 0) {
+            console.error('[Webhook] No Lenco signing key is configured');
             return new Response('Configuration Error', { status: 500 });
         }
 
         // 1. Verify Signature
-        const hash = crypto
-            .createHmac('sha512', secretKey)
-            .update(JSON.stringify(body))
-            .digest('hex');
-
-        if (hash !== signature) {
+        if (!isValidLencoSignature(rawBody, signature, signingKeys)) {
             console.warn('[Webhook] Invalid signature');
             return new Response('Invalid Signature', { status: 401 });
         }
 
+        const body = JSON.parse(rawBody);
         console.log('[Webhook] Received valid event:', body.event, body.data?.reference);
 
         const event = body.event;
@@ -41,35 +41,23 @@ export async function POST(req: NextRequest) {
             return new Response('Record not found', { status: 200 }); // Still return 200 to acknowledge receipt
         }
 
-        const currentData = paymentDoc.data();
-        const userId = currentData?.userId;
-
         // 2. Handle Event
         if (event === 'collection.successful') {
-            await paymentDocRef.update({
-                status: 'successful',
-                providerReference: data.id,
-                updatedAt: new Date().toISOString()
+            const outcome = await activateSubscriptionForPayment(adminDb, reference, {
+                amount: data.amount,
+                currency: data.currency,
+                providerId: data.id,
             });
-
-            if (userId && userId !== 'unknown') {
-                const endDate = new Date();
-                endDate.setDate(endDate.getDate() + 30);
-
-                await adminDb.collection('users').doc(userId).set({
-                    subscription_status: 'ACTIVE',
-                    subscriptionStatus: 'ACTIVE',
-                    current_period_end: endDate.toISOString(),
-                    subscriptionEndDate: endDate.toISOString(),
-                    updatedAt: new Date().toISOString()
-                }, { merge: true });
-
-                console.log(`[Webhook] Activated subscription for user ${userId}`);
-            }
+            console.log(`[Webhook] Payment ${reference}: ${outcome}`);
         } else if (event === 'collection.failed') {
+            // Events can arrive out of order: never mark a paid payment as failed.
+            const existing = paymentDoc.data();
+            if (existing?.activatedAt || existing?.status === 'successful') {
+                return new Response('OK', { status: 200 });
+            }
             await paymentDocRef.update({
                 status: 'failed',
-                error: data.failureReason || 'Payment failed',
+                error: data.reasonForFailure || 'Payment failed',
                 updatedAt: new Date().toISOString()
             });
         }

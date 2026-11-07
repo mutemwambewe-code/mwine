@@ -1,4 +1,5 @@
 import { initializeApp, getApps, cert, getApp } from 'firebase-admin/app';
+import { getAuth, Auth } from 'firebase-admin/auth';
 import { getFirestore, Firestore, DocumentData, Query } from 'firebase-admin/firestore';
 import type { Tenant } from './types';
 
@@ -13,7 +14,7 @@ function getAdminApp() {
         try {
             const fs = require('fs');
             const path = require('path');
-            const envFiles = ['.env.local', '.env', '.env.example'];
+            const envFiles = ['.env.local', '.env'];
             for (const envFile of envFiles) {
                 const filePath = path.resolve(process.cwd(), envFile);
                 if (fs.existsSync(filePath)) {
@@ -62,6 +63,11 @@ function getAdminApp() {
     } catch (error: any) {
         throw new Error(`Firebase Admin initialization failed: ${error.message}`);
     }
+}
+
+export function getAdminAuth(): Auth {
+    getAdminApp();
+    return getAuth();
 }
 
 export function getAdminDb(): Firestore {

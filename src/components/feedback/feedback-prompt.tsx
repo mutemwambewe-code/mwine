@@ -73,10 +73,7 @@ export function FeedbackPrompt() {
 
   async function onSubmit(values: FormData) {
     try {
-      const result = await sendFeedbackEmail(values.feedback, {
-        email: user?.email,
-        name: user?.displayName,
-      });
+      const result = await sendFeedbackEmail((await user?.getIdToken()) ?? '', values.feedback);
 
       if (result.success) {
         toast({

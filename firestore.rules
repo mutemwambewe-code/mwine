@@ -17,6 +17,14 @@ service cloud.firestore {
     }
 
     /**
+     * @description Checks a property's unit count is a whole number. Billing is based on it.
+     */
+    function hasValidUnits() {
+      let units = request.resource.data.get('units', 0);
+      return units is int && units >= 0;
+    }
+
+    /**
      * @description Checks if the user is the owner of the existing document.
      */
     function isExistingOwner(userId) {
@@ -24,16 +32,48 @@ service cloud.firestore {
     }
 
     /**
+     * @description Checks a new profile starts with no paid access. Paid status is only
+     * ever granted by the server, which uses the Admin SDK and bypasses these rules.
+     */
+    function isUnprivilegedNewProfile() {
+      let data = request.resource.data;
+      return data.get('role', 'USER') == 'USER'
+        && data.get('subscription_status', 'INACTIVE') == 'INACTIVE'
+        && data.get('subscriptionStatus', 'INACTIVE') == 'INACTIVE'
+        && data.get('plan', null) == null
+        && data.get('current_period_end', null) == null
+        && data.get('subscriptionEndDate', null) == null;
+    }
+
+    /**
+     * @description Checks an update does not change role or subscription fields.
+     */
+    function leavesAccessFieldsUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'role',
+        'subscription_status',
+        'subscriptionStatus',
+        'plan',
+        'current_period_end',
+        'subscriptionEndDate',
+        'trial_start_date',
+        'trial_end_date'
+      ]);
+    }
+
+    /**
      * @description Rules for user-specific data, including their profile and subscription status.
      * @path /users/{userId}
-     * @allow (get, update) - A user can read or update their own profile document.
-     * @allow (create) - A user can create their own profile document.
+     * @allow (get) - A user can read their own profile document.
+     * @allow (update) - A user can update their own profile, except role and subscription fields.
+     * @allow (create) - A user can create their own profile document, without paid access.
      * @deny (list, delete) - Users cannot list all profiles or delete their own profile.
      * @principle Enforces user-ownership for profile management.
      */
     match /users/{userId} {
-      allow get, update: if isOwner(userId);
-      allow create: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
+      allow update: if isOwner(userId) && leavesAccessFieldsUnchanged();
+      allow create: if isSignedIn() && isOwner(userId) && isUnprivilegedNewProfile();
       allow list, delete: if false;
 
       /**
@@ -48,8 +88,8 @@ service cloud.firestore {
       match /properties/{propertyId} {
         allow get: if isOwner(userId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId);
-        allow update: if isOwner(userId);
+        allow create: if isOwner(userId) && hasValidUnits();
+        allow update: if isOwner(userId) && hasValidUnits();
         allow delete: if isOwner(userId);
       }
 
@@ -119,16 +159,13 @@ service cloud.firestore {
       }
 
       /**
-       * @description Rules for subscriptions (Critical: Read-only for user mostly, written by backend/webhooks)
+       * @description Rules for subscriptions. Read-only for the user: written only by the
+       * server, which uses the Admin SDK and bypasses these rules.
        */
       match /subscriptions/{subId} {
           allow get: if isOwner(userId);
           allow list: if isOwner(userId);
-          // User cannot modify subscription status directly, only via backend (which bypasses rules or uses admin SDK)
-          // For MVP, we allow create/update if OWNER for manual testing or client-side logic if needed, 
-          // but strictly checking fields would be better. For now, enforcing ownership.
-          allow create: if isOwner(userId); 
-          allow update: if isOwner(userId);
+          allow write: if false;
       }
 
       match /leases/{leaseId} {
@@ -148,7 +185,8 @@ service cloud.firestore {
       }
 
       match /payments/{paymentId} {
-          allow read, write: if isOwner(userId);
+          allow read: if isOwner(userId);
+          allow write: if false;
       }
 
        /**

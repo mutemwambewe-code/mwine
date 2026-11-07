@@ -1,61 +1,45 @@
-
 'use server';
 
-import AfricasTalking from 'africastalking';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { getSubscribedUid } from '@/lib/server-auth';
+import { smsParts } from '@/lib/pricing';
+import { sendSmsMessage, type SmsResult } from '@/lib/sms';
+import { reserveUsage } from '@/lib/usage';
 
-let smsClient: any = null;
+const MAX_MESSAGE_LENGTH = 1600;
 
-function getSmsClient() {
-  const apiKey = process.env.AFRICASTALKING_API_KEY;
-  const username = process.env.AFRICASTALKING_USERNAME;
-
-  if (!apiKey || !username) {
-    return null;
+/**
+ * Sends an SMS to one of the signed-in user's own tenants. The phone number is
+ * read from the tenant record on the server, never taken from the client, and
+ * the account must have an active subscription, so this cannot be used to send
+ * messages to arbitrary numbers.
+ */
+export async function sendTenantSms(idToken: string, tenantId: string, message: string): Promise<SmsResult> {
+  const uid = await getSubscribedUid(idToken);
+  if (!uid) {
+    return { success: false, message: 'You need an active subscription to send SMS messages.' };
   }
 
-  if (!smsClient) {
-    const africastalking = AfricasTalking({
-      apiKey,
-      username,
-    });
-    smsClient = africastalking.SMS;
+  if (typeof message !== 'string' || !message.trim() || message.length > MAX_MESSAGE_LENGTH) {
+    return { success: false, message: `Messages must be between 1 and ${MAX_MESSAGE_LENGTH} characters.` };
   }
 
-  return smsClient;
+  if (typeof tenantId !== 'string' || !tenantId || tenantId.includes('/')) {
+    return { success: false, message: 'Tenant not found.' };
+  }
+
+  const tenant = await getAdminDb().collection('users').doc(uid).collection('tenants').doc(tenantId).get();
+  const phone = tenant.data()?.phone;
+  if (!phone) {
+    return { success: false, message: 'Tenant not found.' };
+  }
+
+  const reservation = await reserveUsage(uid, 'sms', smsParts(message));
+  if (!reservation.allowed) {
+    return { success: false, message: reservation.message };
+  }
+
+  const result = await sendSmsMessage([phone], message);
+  if (!result.success) await reservation.release();
+  return result;
 }
-
-export async function sendSms(to: string | string[], message: string): Promise<{ success: boolean; message: string; response?: any }> {
-  const apiKey = process.env.AFRICASTALKING_API_KEY;
-  const username = process.env.AFRICASTALKING_USERNAME;
-  const senderId = process.env.AFRICASTALKING_SENDER_ID;
-
-  if (!apiKey || !username) {
-    return { success: false, message: "Africa's Talking credentials (AFRICASTALKING_API_KEY and AFRICASTALKING_USERNAME) are not configured on the server." };
-  }
-
-  // A Sender ID is required for messages to be delivered in production.
-  if (username !== 'sandbox' && !senderId) {
-    return { success: false, message: "Africa's Talking Sender ID (AFRICASTALKING_SENDER_ID) is not configured for the live environment." };
-  }
-
-  try {
-    const sms = getSmsClient();
-    if (!sms) {
-      return { success: false, message: "Failed to initialize Africa's Talking SMS client." };
-    }
-
-    const response = await sms.send({
-      to,
-      message,
-      from: senderId || undefined,
-    });
-    console.log('SMS sent successfully:', response);
-    return { success: true, message: 'SMS sent successfully!', response };
-  } catch (error: any) {
-    console.error('Error sending SMS:', error);
-    return { success: false, message: `Failed to send SMS: ${error.toString()}` };
-  }
-}
-
-
-    
