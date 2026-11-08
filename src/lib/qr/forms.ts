@@ -58,7 +58,7 @@ export function applicationSchema(now = new Date()) {
   return z.object({
     token: z.string(),
     idempotencyKey: z.string().regex(KEY_PATTERN),
-    turnstileToken: z.string().max(4096).default(''),
+    turnstileToken: z.string().max(2048).default(''),
     /** Hidden from people; anything typed here came from a bot. */
     hp: z.string().max(200).default(''),
     name: text(QR_LIMITS.name).min(2, FORM_MESSAGES.name),

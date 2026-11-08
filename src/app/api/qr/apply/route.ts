@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     if (!code || code.view.type !== 'apply') return reply({ ok: false, error: 'inactive' }, 410);
 
     const ip = clientIp(req.headers);
-    if (!(await verifyTurnstile(input.turnstileToken, ip, input.idempotencyKey))) {
+    if (!(await verifyTurnstile(input.turnstileToken, ip, input.idempotencyKey, 'apply'))) {
       return reply({ ok: false, error: 'check-failed' }, 403);
     }
 

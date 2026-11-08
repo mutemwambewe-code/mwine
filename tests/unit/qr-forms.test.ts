@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { FORM_MESSAGES, composePhone, lusakaDate, parseApplication } from '@/lib/qr/forms';
-import { clientIp, turnstileMode, turnstileSiteKey, verifyTurnstile } from '@/lib/qr/protect';
+import { ASSETTA_TURNSTILE_SITE_KEY, clientIp, turnstileHostnames, turnstileMode, turnstileSiteKey, verifyTurnstile } from '@/lib/qr/protect';
 
 const NOW = new Date('2026-11-08T10:00:00Z');
 
@@ -90,35 +90,55 @@ describe('parseApplication', () => {
 });
 
 describe('Turnstile', () => {
-  const keys = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'secret' } as NodeJS.ProcessEnv;
+  const live = { TURNSTILE_SECRET_KEY: 'real-secret', NODE_ENV: 'production' } as NodeJS.ProcessEnv;
 
-  test('the check is on with keys, and off only outside production when asked', () => {
-    expect(turnstileMode({ ...keys, NODE_ENV: 'production' })).toBe('on');
+  test('the check is on with a secret, and off only outside production when asked', () => {
+    expect(turnstileMode(live)).toBe('on');
     expect(turnstileMode({ NODE_ENV: 'development', TURNSTILE_DISABLED: 'true' } as NodeJS.ProcessEnv)).toBe('off');
     expect(turnstileMode({ NODE_ENV: 'production', TURNSTILE_DISABLED: 'true' } as NodeJS.ProcessEnv)).toBe('unavailable');
     expect(turnstileMode({ NODE_ENV: 'production', TURNSTILE_SITE_KEY: 'site' } as NodeJS.ProcessEnv)).toBe('unavailable');
-    expect(turnstileSiteKey({ ...keys, NODE_ENV: 'production' })).toBe('site');
+  });
+
+  test('the site key defaults to the assetta.site widget and can be overridden', () => {
+    expect(turnstileSiteKey(live)).toBe(ASSETTA_TURNSTILE_SITE_KEY);
+    expect(turnstileSiteKey({ ...live, TURNSTILE_SITE_KEY: '1x00000000000000000000AA' })).toBe('1x00000000000000000000AA');
     expect(turnstileSiteKey({ NODE_ENV: 'production' } as NodeJS.ProcessEnv)).toBeNull();
   });
 
-  const answering = (body: unknown, fail = false) =>
-    (async () => {
-      if (fail) throw new Error('network');
-      return new Response(JSON.stringify(body));
-    }) as unknown as typeof fetch;
-
-  test('passes only when Cloudflare says success', async () => {
-    const env = { ...keys, NODE_ENV: 'production' } as NodeJS.ProcessEnv;
-    expect(await verifyTurnstile('t', '1.2.3.4', 'k', env, answering({ success: true }))).toBe(true);
-    expect(await verifyTurnstile('t', '1.2.3.4', 'k', env, answering({ success: false }))).toBe(false);
-    expect(await verifyTurnstile('t', null, 'k', env, answering({ success: 'true' }))).toBe(false);
-    expect(await verifyTurnstile('t', null, 'k', env, answering({}, true))).toBe(false);
-    expect(await verifyTurnstile('', null, 'k', env, answering({ success: true }))).toBe(false);
+  test('allowed hostnames follow the site address, or the explicit list', () => {
+    expect([...turnstileHostnames(live)].sort()).toEqual(['assetta.site', 'www.assetta.site']);
+    expect([...turnstileHostnames({ ...live, NEXT_PUBLIC_APP_URL: 'https://www.assetta.site' })].sort()).toEqual(['assetta.site', 'www.assetta.site']);
+    expect([...turnstileHostnames({ ...live, TURNSTILE_HOSTNAMES: ' a.example , localhost,127.0.0.1' })]).toEqual(['a.example']);
+    expect(turnstileHostnames({ NODE_ENV: 'development', TURNSTILE_HOSTNAMES: 'localhost' } as NodeJS.ProcessEnv).has('localhost')).toBe(true);
   });
 
-  test('fails closed without keys in production', async () => {
-    const env = { NODE_ENV: 'production' } as NodeJS.ProcessEnv;
-    expect(await verifyTurnstile('t', null, 'k', env, answering({ success: true }))).toBe(false);
+  const answering = (body: unknown, { fail = false, status = 200 } = {}) =>
+    (async () => {
+      if (fail) throw new Error('network');
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+  const good = { success: true, action: 'apply', hostname: 'assetta.site' };
+
+  test('passes only for a success solved for this form on this site', async () => {
+    expect(await verifyTurnstile('t', '1.2.3.4', 'k', 'apply', live, answering(good))).toBe(true);
+    expect(await verifyTurnstile('t', '1.2.3.4', 'k', 'apply', live, answering({ ...good, hostname: 'WWW.assetta.site' }))).toBe(true);
+    expect(await verifyTurnstile('t', '1.2.3.4', 'k', 'apply', live, answering({ ...good, hostname: 'evil.example' }))).toBe(false);
+    expect(await verifyTurnstile('t', '1.2.3.4', 'k', 'apply', live, answering({ ...good, action: 'report' }))).toBe(false);
+    expect(await verifyTurnstile('t', '1.2.3.4', 'k', 'apply', live, answering({ ...good, success: false }))).toBe(false);
+    expect(await verifyTurnstile('t', null, 'k', 'apply', live, answering({ ...good, success: 'true' }))).toBe(false);
+    expect(await verifyTurnstile('t', null, 'k', 'apply', live, answering(good, { status: 500 }))).toBe(false);
+    expect(await verifyTurnstile('t', null, 'k', 'apply', live, answering(good, { fail: true }))).toBe(false);
+    expect(await verifyTurnstile('', null, 'k', 'apply', live, answering(good))).toBe(false);
+    expect(await verifyTurnstile('x'.repeat(2049), null, 'k', 'apply', live, answering(good))).toBe(false);
+  });
+
+  test('Cloudflare test secrets skip the site and form checks', async () => {
+    const test = { ...live, TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' };
+    expect(await verifyTurnstile('t', null, 'k', 'apply', test, answering({ success: true, hostname: 'example.com', action: '' }))).toBe(true);
+  });
+
+  test('fails closed without a secret in production', async () => {
+    expect(await verifyTurnstile('t', null, 'k', 'apply', { NODE_ENV: 'production' } as NodeJS.ProcessEnv, answering(good))).toBe(false);
   });
 });
 
