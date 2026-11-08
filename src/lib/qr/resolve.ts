@@ -8,6 +8,7 @@
  */
 import type { Firestore, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { phoneKey } from '@/lib/phone';
 import { billingProfileRef } from '@/lib/usage';
 import { acceptsSubmissions } from '@/lib/qr/access';
 import { QR_CODES, QR_TRACKING } from '@/lib/qr/collections';
@@ -65,7 +66,17 @@ export async function resolveQrCode(token: unknown, db: Firestore = getAdminDb()
 
   if (type === 'report') {
     const units = propertyUnits(property)?.map(({ id, label }) => ({ id, label: publicText(label, 40) })) ?? null;
-    return { ...base, view: { type, property: publicProperty(property), units } };
+    return {
+      ...base,
+      view: {
+        type,
+        property: publicProperty(property),
+        units,
+        controllerName: publicText(profileSnapshot.data()?.name, 80),
+        // Off unless the owner chose to publish a number for this property.
+        emergencyPhone: phoneKey(property.emergencyContact) || null,
+      },
+    };
   }
 
   return {
@@ -87,9 +98,17 @@ export async function resolveQrCode(token: unknown, db: Firestore = getAdminDb()
 async function looksFull(db: Firestore, ownerUid: string, property: Property): Promise<boolean> {
   const units = Number(property.units);
   if (!Number.isInteger(units) || units <= 0) return false;
+  const tenants = await tenantsAtProperty(db, ownerUid, property, ['propertyId', 'property', 'unit', 'unitId']);
+  return occupiedUnitCount(property, tenants) >= units;
+}
 
+/**
+ * The given fields of this property's tenants only: by property ID, and by
+ * name for older tenants saved before they carried the ID. Never a scan of
+ * every tenant.
+ */
+export async function tenantsAtProperty(db: Firestore, ownerUid: string, property: Property, fields: string[]): Promise<Tenant[]> {
   const tenants = db.collection('users').doc(ownerUid).collection('tenants');
-  const fields = ['propertyId', 'property', 'unit', 'unitId'];
   const [byId, byName] = await Promise.all([
     tenants.where('propertyId', '==', property.id).select(...fields).get(),
     property.name ? tenants.where('property', '==', property.name).select(...fields).get() : null,
@@ -97,9 +116,11 @@ async function looksFull(db: Firestore, ownerUid: string, property: Property): P
 
   const found = new Map<string, Tenant>();
   for (const doc of [...byId.docs, ...(byName?.docs ?? [])]) {
-    found.set(doc.id, { ...doc.data(), id: doc.id } as Tenant);
+    const tenant = { ...doc.data(), id: doc.id } as Tenant;
+    // A name match counts only for tenants without a property ID, or with this one.
+    if (!tenant.propertyId || tenant.propertyId === property.id) found.set(doc.id, tenant);
   }
-  return occupiedUnitCount(property, [...found.values()]) >= units;
+  return [...found.values()];
 }
 
 function hasExpired(expireAt: unknown, now: Date): boolean {

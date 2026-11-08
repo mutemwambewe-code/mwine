@@ -18,3 +18,9 @@ export function phoneVariants(key: string): string[] {
   const local = key.slice(4);
   return [key, key.slice(1), `0${local}`, local];
 }
+
+/** +260971234567 as +260 97 123 4567, for reading aloud; other numbers as they are. */
+export function displayPhone(phone: string): string {
+  const zambian = /^\+260(\d{2})(\d{3})(\d{4})$/.exec(phone);
+  return zambian ? `+260 ${zambian[1]} ${zambian[2]} ${zambian[3]}` : phone;
+}

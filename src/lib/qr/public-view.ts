@@ -20,6 +20,10 @@ export type PublicReportView = {
   property: PublicProperty;
   /** Null when the property's units have no names yet, so the reporter types theirs. */
   units: PropertyUnit[] | null;
+  /** The landlord or manager as they named themselves. Empty if unnamed. */
+  controllerName: string;
+  /** A number the owner chose to show for emergencies, as +260…; null when they have not. */
+  emergencyPhone: string | null;
 };
 
 export type PublicQrView = PublicApplyView | PublicReportView;

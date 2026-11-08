@@ -31,3 +31,16 @@ export async function holdLimits(db: Firestore, tx: Transaction, limits: Limit[]
     take: () => refs.forEach((ref) => tx.set(ref, { count: FieldValue.increment(1), expireAt }, { merge: true })),
   };
 }
+
+/** Per visitor address, shared by every public form, so one address cannot fill several codes. */
+export const PUBLIC_IP_LIMITS = { perHour: 5, perDay: 20 } as const;
+
+/** A daily cap for one code, plus the shared per-address limits when the address is known. */
+export function publicFormLimits(codeLimit: string, token: string, perCodeDay: number, ip: string | null): Limit[] {
+  const limits: Limit[] = [{ name: codeLimit, subject: token, window: 'day', max: perCodeDay }];
+  if (ip) {
+    limits.push({ name: 'public-ip-hour', subject: ip, window: 'hour', max: PUBLIC_IP_LIMITS.perHour });
+    limits.push({ name: 'public-ip-day', subject: ip, window: 'day', max: PUBLIC_IP_LIMITS.perDay });
+  }
+  return limits;
+}

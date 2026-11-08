@@ -12,7 +12,7 @@ import { randomInt } from 'crypto';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { QR_DEDUPE } from '@/lib/qr/collections';
 import { keyedHash } from '@/lib/qr/protect';
-import { holdLimits, type Limit } from '@/lib/qr/rate-limits';
+import { PUBLIC_IP_LIMITS, holdLimits, publicFormLimits, type Limit } from '@/lib/qr/rate-limits';
 import { APPLICATION_RETENTION_DAYS, QR_RECORD_RETENTION_DAYS, REFERENCE_ALPHABET } from '@/lib/qr/shared';
 import type { ApplicationInput } from '@/lib/qr/forms';
 import type { ResolvedQrCode } from '@/lib/qr/resolve';
@@ -20,7 +20,7 @@ import type { ResolvedQrCode } from '@/lib/qr/resolve';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Accepted submissions allowed per visitor address and per code. */
-export const APPLY_LIMITS = { perIpHour: 5, perIpDay: 20, perCodeDay: 60 } as const;
+export const APPLY_LIMITS = { perIpHour: PUBLIC_IP_LIMITS.perHour, perIpDay: PUBLIC_IP_LIMITS.perDay, perCodeDay: 60 } as const;
 
 export type ApplyOutcome =
   | { status: 'created' | 'duplicate' | 'repeat'; reference: string }
@@ -33,13 +33,7 @@ export function newReference(): string {
 }
 
 export function applyLimits(ip: string | null, token: string): Limit[] {
-  const limits: Limit[] = [{ name: 'apply-code-day', subject: token, window: 'day', max: APPLY_LIMITS.perCodeDay }];
-  if (ip) {
-    // Shared by every public form, so one address cannot fill several codes.
-    limits.push({ name: 'public-ip-hour', subject: ip, window: 'hour', max: APPLY_LIMITS.perIpHour });
-    limits.push({ name: 'public-ip-day', subject: ip, window: 'day', max: APPLY_LIMITS.perIpDay });
-  }
-  return limits;
+  return publicFormLimits('apply-code-day', token, APPLY_LIMITS.perCodeDay, ip);
 }
 
 export async function submitApplication(

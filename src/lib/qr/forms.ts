@@ -6,7 +6,8 @@
 import { z } from 'zod';
 import { countries } from '@/lib/countries';
 import { phoneKey } from '@/lib/phone';
-import { QR_LIMITS } from '@/lib/qr/shared';
+import { QR_LIMITS, UNIT_ELSEWHERE, categoriesFor } from '@/lib/qr/shared';
+import type { PropertyUnit } from '@/lib/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -98,4 +99,74 @@ export function parseApplication(body: unknown, now = new Date()): ParseResult<A
   if (parsed.success && !phone) fields.phone = FORM_MESSAGES.phone;
   if (!parsed.success || !phone) return { ok: false, fields };
   return { ok: true, value: { ...parsed.data, phoneKey: phone } };
+}
+
+
+
+export const REPORT_MESSAGES = {
+  kind: 'Choose maintenance or complaint.',
+  category: 'Choose what the problem is about.',
+  urgency: 'Choose how urgent it is.',
+  unit: 'Choose where the problem is.',
+  description: 'Describe the problem in a few words.',
+} as const;
+
+export function reportSchema() {
+  return z
+    .object({
+      token: z.string(),
+      idempotencyKey: z.string().regex(KEY_PATTERN),
+      turnstileToken: z.string().max(2048).default(''),
+      hp: z.string().max(200).default(''),
+      kind: z.enum(['maintenance', 'complaint'], { errorMap: () => ({ message: REPORT_MESSAGES.kind }) }),
+      category: z.string().max(60),
+      urgency: z.enum(['emergency', 'high', 'normal'], { errorMap: () => ({ message: REPORT_MESSAGES.urgency }) }),
+      /** A named unit's ID, or UNIT_ELSEWHERE for a shared area or the grounds. */
+      unitId: z.string().max(64).default(''),
+      /** Typed by the reporter when the property's units have no names. */
+      unit: text(QR_LIMITS.unit).default(''),
+      description: text(QR_LIMITS.description).min(5, REPORT_MESSAGES.description),
+      name: text(QR_LIMITS.name).min(2, FORM_MESSAGES.name),
+      country: z.string().max(4).default('ZM'),
+      phone: z.string().max(QR_LIMITS.phone, FORM_MESSAGES.tooLong),
+      consent: z.literal(true, { errorMap: () => ({ message: FORM_MESSAGES.consent }) }),
+      adult: z.literal(true, { errorMap: () => ({ message: FORM_MESSAGES.adult }) }),
+    })
+    .superRefine((value, ctx) => {
+      if (!categoriesFor(value.kind).includes(value.category)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['category'], message: REPORT_MESSAGES.category });
+      }
+    });
+}
+
+export type ReportInput = z.infer<ReturnType<typeof reportSchema>> & { phoneKey: string };
+
+/** Checks a report. Unknown keys are dropped, and the category must belong to the kind chosen. */
+export function parseReport(body: unknown): ParseResult<ReportInput> {
+  const parsed = reportSchema().safeParse(body);
+  const fields: Partial<Record<string, string>> = {};
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const field = String(issue.path[0] ?? 'form');
+      fields[field] ??= issue.message;
+    }
+  }
+  const phone = parsed.success ? composePhone(parsed.data.country, parsed.data.phone) : '';
+  if (parsed.success && !phone) fields.phone = FORM_MESSAGES.phone;
+  if (!parsed.success || !phone) return { ok: false, fields };
+  return { ok: true, value: { ...parsed.data, phoneKey: phone } };
+}
+
+/**
+ * The unit a report is about. With named units the reporter picks one by ID,
+ * or UNIT_ELSEWHERE, and the label comes from the property, never from the
+ * form. Without named units the typed text is kept. Null when nothing was
+ * picked, or the ID is not one of the property's units (for example after the
+ * units were changed while the form was open).
+ */
+export function reportUnit(units: PropertyUnit[] | null, input: Pick<ReportInput, 'unitId' | 'unit'>): { unitId?: string; unit: string } | null {
+  if (!units) return { unit: input.unit };
+  if (input.unitId === UNIT_ELSEWHERE) return { unit: '' };
+  const match = units.find((entry) => entry.id === input.unitId);
+  return match ? { unitId: match.id, unit: match.label } : null;
 }

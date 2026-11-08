@@ -20,6 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { EmergencyContactSetting } from '@/components/properties/emergency-contact-setting';
 import { createQrCode, getQrCodes, replaceQrCode, turnOffCode } from '@/app/actions/qr-codes';
 import { formatDocDate } from '@/lib/documents/format';
 import { saveBlob } from '@/lib/download';
@@ -193,6 +194,7 @@ export function QrCodesSection({ property }: { property: Property }) {
                 />
               ))}
             </div>
+            {view.codes.report && <EmergencyContactSetting property={property} />}
             <p className="text-xs text-muted-foreground">
               Print posters at 100% on A4. If you resize a code for your own signs, keep it at least 3 cm wide, dark on a light
               background.

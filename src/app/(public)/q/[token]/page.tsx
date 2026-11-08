@@ -38,7 +38,7 @@ export default async function QrCodePage({ params }: Props) {
       {view.type === 'apply' ? (
         <ApplyPage view={view} check={turnstileMode()} siteKey={turnstileSiteKey()} />
       ) : (
-        <ReportPage view={view} />
+        <ReportPage view={view} check={turnstileMode()} siteKey={turnstileSiteKey()} />
       )}
       <ScanBeacon />
     </>

@@ -97,7 +97,7 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return !changed.hasAny(['source', 'verified', 'trackingToken', 'reference', 'qrToken', 'repeatOf'])
         && (resource.data.get('source', 'manual') != 'qr'
-            || !changed.hasAny(['reporterName', 'reporterPhone', 'description', 'photos', 'kind', 'createdAt', 'propertyId']))
+            || !changed.hasAny(['reporterName', 'reporterPhone', 'description', 'photos', 'kind', 'createdAt', 'propertyId', 'consentAt', 'adultConfirmed']))
         && hasValidTicketFields();
     }
 

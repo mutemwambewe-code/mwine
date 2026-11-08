@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { FORM_MESSAGES, composePhone, lusakaDate, parseApplication } from '@/lib/qr/forms';
+import { FORM_MESSAGES, REPORT_MESSAGES, composePhone, lusakaDate, parseApplication, parseReport, reportUnit } from '@/lib/qr/forms';
+import { UNIT_ELSEWHERE } from '@/lib/qr/shared';
 import { ASSETTA_TURNSTILE_SITE_KEY, clientIp, turnstileHostnames, turnstileMode, turnstileSiteKey, verifyTurnstile } from '@/lib/qr/protect';
 
 const NOW = new Date('2026-11-08T10:00:00Z');
@@ -147,4 +148,83 @@ test('clientIp prefers the platform header and caps the length', () => {
   expect(clientIp(new Headers({ 'x-forwarded-for': '198.51.100.7, 10.0.0.1' }))).toBe('198.51.100.7');
   expect(clientIp(new Headers())).toBeNull();
   expect(clientIp(new Headers({ 'x-real-ip': 'x'.repeat(200) }))?.length).toBe(64);
+});
+
+describe('parseReport', () => {
+  const report = {
+    token: 'AbCdEfGhIjKlMnOpQrSt_-',
+    idempotencyKey: 'r3p_r3p_r3p_r3p_r3p_',
+    turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
+    hp: '',
+    kind: 'maintenance',
+    category: 'Plumbing',
+    urgency: 'high',
+    unitId: 'u123',
+    unit: '',
+    description: '  Kitchen tap leaking since Monday. ',
+    name: 'Chanda Mwila',
+    country: 'ZM',
+    phone: '0971234567',
+    consent: true,
+    adult: true,
+  };
+
+  test('a good report is trimmed and keeps its normalised phone', () => {
+    const result = parseReport(report);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.description).toBe('Kitchen tap leaking since Monday.');
+    expect(result.value.phoneKey).toBe('+260971234567');
+  });
+
+  test('an owner, property, status or verified flag sent by the visitor is dropped', () => {
+    const result = parseReport({ ...report, ownerUid: 'x', propertyId: 'y', status: 'resolved', verified: true, tenantId: 't1' });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      for (const key of ['ownerUid', 'propertyId', 'status', 'verified', 'tenantId']) expect(Object.keys(result.value)).not.toContain(key);
+    }
+  });
+
+  test.each([
+    ['kind', { kind: 'praise' }, REPORT_MESSAGES.kind],
+    ['category', { category: 'Noise' }, REPORT_MESSAGES.category],
+    ['category', { kind: 'complaint', category: 'Plumbing' }, REPORT_MESSAGES.category],
+    ['urgency', { urgency: 'whenever' }, REPORT_MESSAGES.urgency],
+    ['description', { description: 'bad' }, REPORT_MESSAGES.description],
+    ['description', { description: 'x'.repeat(1001) }, FORM_MESSAGES.tooLong],
+    ['unit', { unit: 'x'.repeat(61) }, FORM_MESSAGES.tooLong],
+    ['name', { name: '' }, FORM_MESSAGES.name],
+    ['phone', { phone: '12' }, FORM_MESSAGES.phone],
+    ['consent', { consent: false }, FORM_MESSAGES.consent],
+    ['adult', { adult: 'yes' }, FORM_MESSAGES.adult],
+  ])('%s is checked (%p)', (field, change, message) => {
+    const result = parseReport({ ...report, ...change });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.fields[field]).toBe(message);
+  });
+
+  test('a complaint takes complaint categories', () => {
+    expect(parseReport({ ...report, kind: 'complaint', category: 'Noise' }).ok).toBe(true);
+  });
+});
+
+describe('reportUnit', () => {
+  const units = [
+    { id: 'u1', label: 'Flat 1' },
+    { id: 'u2', label: 'Flat 2' },
+  ];
+
+  test('a named unit takes its label from the property, not the form', () => {
+    expect(reportUnit(units, { unitId: 'u2', unit: 'Penthouse' })).toEqual({ unitId: 'u2', unit: 'Flat 2' });
+  });
+
+  test('somewhere else is allowed, and nothing picked or an unknown unit is refused', () => {
+    expect(reportUnit(units, { unitId: UNIT_ELSEWHERE, unit: '' })).toEqual({ unit: '' });
+    expect(reportUnit(units, { unitId: '', unit: '' })).toBeNull();
+    expect(reportUnit(units, { unitId: 'u9', unit: '' })).toBeNull();
+  });
+
+  test('without named units the typed text is kept', () => {
+    expect(reportUnit(null, { unitId: 'u1', unit: 'Flat 3' })).toEqual({ unit: 'Flat 3' });
+  });
 });

@@ -1,11 +1,14 @@
 'use client';
 
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { CheckCircle2, Loader2 } from 'lucide-react';
-import { countries } from '@/lib/countries';
+import { useMemo, useState, type FormEvent } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { QR_LIMITS } from '@/lib/qr/shared';
 import { TurnstileWidget } from './turnstile';
 import { PUBLIC_COPY } from './copy';
+import {
+  ConsentChecks, Field, FormAlert, Honeypot, INPUT, PhoneField, SubmitButton, UnavailableNotice, errorProps, randomKey, tokenFromPath,
+  type FieldErrors,
+} from './form-parts';
 
 /**
  * The application form on an Apply QR page. Plain inputs keep it light on
@@ -49,41 +52,14 @@ const EMPTY: Fields = {
 };
 
 const copy = PUBLIC_COPY.applyForm;
-const BOX =
-  'block h-12 rounded-lg border border-input bg-background px-3 text-base text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring aria-[invalid=true]:border-destructive';
-const INPUT = `${BOX} w-full`;
-
-function randomKey(): string {
-  const bytes = new Uint8Array(18);
-  crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 function todayLocal(): string {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-semibold text-foreground">
-        {label}
-      </label>
-      {children}
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props) {
   const [fields, setFields] = useState<Fields>(EMPTY);
-  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [sending, setSending] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -93,7 +69,7 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
   const controller = controllerName || copy.fallbackController;
 
   if (check === 'unavailable') {
-    return <p className="rounded-2xl border bg-card p-5 text-sm text-muted-foreground">{copy.unavailable}</p>;
+    return <UnavailableNotice message={copy.unavailable} />;
   }
 
   if (reference) {
@@ -122,7 +98,7 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
     setSending(true);
     setFormError('');
     try {
-      const token = window.location.pathname.split('/')[2] ?? '';
+      const token = tokenFromPath();
       const response = await fetch('/api/qr/apply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -149,97 +125,63 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
   };
 
   const waitingForCheck = check === 'on' && !turnstileToken;
-  const errorProps = (key: string) => (errors[key] ? { 'aria-invalid': true, 'aria-describedby': `${key}-error` } : {});
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm">
       <Field id="name" label={copy.name} error={errors.name}>
         <input id="name" className={INPUT} autoComplete="name" maxLength={QR_LIMITS.name} required value={fields.name}
-          onChange={(e) => set('name', e.target.value)} {...errorProps('name')} />
+          onChange={(e) => set('name', e.target.value)} {...errorProps(errors, 'name')} />
       </Field>
 
-      <Field id="phone" label={copy.phone} error={errors.phone} hint={copy.phoneHint}>
-        <div className="flex gap-2">
-          <select aria-label={copy.country} className={`${BOX} w-28 shrink-0 px-2`} value={fields.country}
-            onChange={(e) => set('country', e.target.value)}>
-            {countries.map((country) => (
-              <option key={country.code} value={country.code}>
-                {country.code} {country.dial_code}
-              </option>
-            ))}
-          </select>
-          <input id="phone" className={`${BOX} min-w-0 flex-1`} type="tel" inputMode="tel" autoComplete="tel-national" maxLength={QR_LIMITS.phone}
-            required value={fields.phone} onChange={(e) => set('phone', e.target.value)} {...errorProps('phone')} />
-        </div>
-      </Field>
+      <PhoneField label={copy.phone} countryLabel={copy.country} hint={copy.phoneHint} country={fields.country} phone={fields.phone}
+        errors={errors} onCountry={(value) => set('country', value)} onPhone={(value) => set('phone', value)} />
 
       <Field id="email" label={copy.email} error={errors.email}>
         <input id="email" className={INPUT} type="email" inputMode="email" autoComplete="email" maxLength={QR_LIMITS.email}
-          value={fields.email} onChange={(e) => set('email', e.target.value)} {...errorProps('email')} />
+          value={fields.email} onChange={(e) => set('email', e.target.value)} {...errorProps(errors, 'email')} />
       </Field>
 
       <Field id="desiredUnit" label={copy.desiredUnit} error={errors.desiredUnit}>
         <input id="desiredUnit" className={INPUT} maxLength={QR_LIMITS.desiredUnit} placeholder={copy.desiredUnitPlaceholder}
-          value={fields.desiredUnit} onChange={(e) => set('desiredUnit', e.target.value)} {...errorProps('desiredUnit')} />
+          value={fields.desiredUnit} onChange={(e) => set('desiredUnit', e.target.value)} {...errorProps(errors, 'desiredUnit')} />
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
         <Field id="moveInDate" label={copy.moveInDate} error={errors.moveInDate}>
           <input id="moveInDate" className={INPUT} type="date" min={todayLocal()} required value={fields.moveInDate}
-            onChange={(e) => set('moveInDate', e.target.value)} {...errorProps('moveInDate')} />
+            onChange={(e) => set('moveInDate', e.target.value)} {...errorProps(errors, 'moveInDate')} />
         </Field>
         <Field id="occupants" label={copy.occupants} error={errors.occupants}>
           <input id="occupants" className={INPUT} type="number" inputMode="numeric" min={1} max={QR_LIMITS.maxOccupants} required
-            value={fields.occupants} onChange={(e) => set('occupants', e.target.value)} {...errorProps('occupants')} />
+            value={fields.occupants} onChange={(e) => set('occupants', e.target.value)} {...errorProps(errors, 'occupants')} />
         </Field>
       </div>
 
       <Field id="message" label={copy.message} error={errors.message}>
         <textarea id="message" rows={3} maxLength={QR_LIMITS.message} value={fields.message}
-          className={`${INPUT} h-auto py-2`} onChange={(e) => set('message', e.target.value)} {...errorProps('message')} />
+          className={`${INPUT} h-auto py-2`} onChange={(e) => set('message', e.target.value)} {...errorProps(errors, 'message')} />
       </Field>
 
-      {/* Hidden from people; bots that fill every field give themselves away. */}
-      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="hp_field">Leave this empty</label>
-        <input id="hp_field" name="hp_field" tabIndex={-1} autoComplete="off" value={fields.hp} onChange={(e) => set('hp', e.target.value)} />
-      </div>
+      <Honeypot value={fields.hp} onChange={(value) => set('hp', value)} />
 
-      <div className="space-y-3">
-        {(['consent', 'adult'] as const).map((key) => (
-          <div key={key}>
-            <label className="flex items-start gap-3 text-sm leading-relaxed">
-              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" checked={fields[key]}
-                onChange={(e) => set(key, e.target.checked)} {...errorProps(key)} />
-              <span>{key === 'consent' ? copy.consent(controller) : copy.adult}</span>
-            </label>
-            {errors[key] && (
-              <p id={`${key}-error`} className="mt-1 pl-8 text-sm text-destructive">
-                {errors[key]}
-              </p>
-            )}
-          </div>
-        ))}
-        <a href="/privacy" target="_blank" rel="noopener" className="inline-block pl-8 text-sm font-medium text-primary underline underline-offset-2">
-          {copy.privacyLink}
-        </a>
-      </div>
+      <ConsentChecks
+        errors={errors}
+        privacyLabel={copy.privacyLink}
+        checks={[
+          { key: 'consent', label: copy.consent(controller), checked: fields.consent, onChange: (value) => set('consent', value) },
+          { key: 'adult', label: copy.adult, checked: fields.adult, onChange: (value) => set('adult', value) },
+        ]}
+      />
 
       {check === 'on' && siteKey && (
         <TurnstileWidget siteKey={siteKey} action="apply" onToken={setTurnstileToken} resetSignal={resetSignal} />
       )}
 
-      {formError && (
-        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+      <FormAlert message={formError} />
 
-      <button type="submit" disabled={sending || waitingForCheck}
-        className="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold text-primary-foreground shadow-sm transition-opacity disabled:opacity-60">
-        {sending && <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden />}
+      <SubmitButton busy={sending} disabled={waitingForCheck}>
         {sending ? copy.sending : waitingForCheck ? copy.botCheck : waitingList ? copy.submitWaitingList : copy.submit}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { phoneKey, phoneVariants } from '@/lib/phone';
+import { displayPhone, phoneKey, phoneVariants } from '@/lib/phone';
 
 describe('phoneKey', () => {
   test.each([
@@ -37,4 +37,9 @@ describe('phoneVariants', () => {
   test('returns nothing for an empty key', () => {
     expect(phoneVariants('')).toEqual([]);
   });
+});
+
+test('displayPhone spaces Zambian numbers and leaves others alone', () => {
+  expect(displayPhone('+260971234567')).toBe('+260 97 123 4567');
+  expect(displayPhone('+254712345678')).toBe('+254712345678');
 });

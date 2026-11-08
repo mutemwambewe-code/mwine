@@ -1,6 +1,7 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { newReference, submitApplication } from '@/lib/qr/applications';
 import { parseApplication } from '@/lib/qr/forms';
+import { publicReply, readPublicBody } from '@/lib/qr/http';
 import { clientIp, turnstileMode, verifyTurnstile } from '@/lib/qr/protect';
 import { resolveQrCode } from '@/lib/qr/resolve';
 
@@ -9,31 +10,17 @@ import { resolveQrCode } from '@/lib/qr/resolve';
  * property. Every answer is JSON with `ok`, and nothing here logs what a
  * visitor typed or the token.
  */
-const MAX_BODY_BYTES = 8 * 1024;
-
 export type ApplyResponse =
   | { ok: true; reference: string }
   | { ok: false; error: 'invalid'; fields: Partial<Record<string, string>> }
   | { ok: false; error: 'inactive' | 'check-failed' | 'rate-limited' | 'unavailable' | 'too-large' | 'failed' };
 
-function reply(body: ApplyResponse, status: number) {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-}
+const reply = (body: ApplyResponse, status: number) => publicReply(body, status);
 
 export async function POST(req: Request) {
-  const declared = Number(req.headers.get('content-length') ?? '0');
-  if (!Number.isFinite(declared) || declared > MAX_BODY_BYTES) return reply({ ok: false, error: 'too-large' }, 413);
-
-  let body: Record<string, unknown>;
-  try {
-    const raw = await req.text();
-    if (raw.length > MAX_BODY_BYTES) return reply({ ok: false, error: 'too-large' }, 413);
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
-    body = parsed;
-  } catch {
-    return reply({ ok: false, error: 'invalid', fields: {} }, 400);
-  }
+  const body = await readPublicBody(req);
+  if (body === 'too-large') return reply({ ok: false, error: 'too-large' }, 413);
+  if (body === 'invalid') return reply({ ok: false, error: 'invalid', fields: {} }, 400);
 
   // A bot filled the hidden field: answer as if it worked, and save nothing.
   if (typeof body.hp === 'string' && body.hp.trim() !== '') return reply({ ok: true, reference: newReference() }, 200);

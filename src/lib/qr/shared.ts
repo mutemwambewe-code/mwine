@@ -69,6 +69,9 @@ export const TICKET_URGENCIES: readonly { value: TicketUrgency; label: string; h
   { value: 'normal', label: 'Routine', hint: 'Can wait for a planned visit' },
 ];
 
+/** What a reporter picks for a shared area or the grounds. Unit IDs always start with "u", so it cannot clash. */
+export const UNIT_ELSEWHERE = 'elsewhere';
+
 export const TICKET_STATUSES: readonly TicketStatus[] = ['open', 'in_progress', 'resolved'];
 
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {

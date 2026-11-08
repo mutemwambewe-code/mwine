@@ -1,4 +1,5 @@
 import { QrCode, TriangleAlert } from 'lucide-react';
+import { displayPhone } from '@/lib/phone';
 import { PUBLIC_COPY } from './copy';
 import type { PublicProperty } from '@/lib/qr/public-view';
 
@@ -32,23 +33,22 @@ export function PropertyHeading({ eyebrow, property }: { eyebrow: string; proper
   );
 }
 
-/** Stands where a form will go while that form is being built. */
-export function FormPlaceholder() {
-  return (
-    <div className="rounded-2xl border border-dashed border-border bg-card/60 px-6 py-8 text-center text-sm text-muted-foreground">
-      {PUBLIC_COPY.formSoon}
-    </div>
-  );
-}
-
 /** Says plainly that the form is not watched live, and where to go in an emergency. */
-export function EmergencyNotice() {
+export function EmergencyNotice({ phone }: { phone: string | null }) {
   return (
     <aside role="note" className="flex gap-3 rounded-2xl border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-950">
       <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden />
       <div>
         <p className="font-bold">{PUBLIC_COPY.report.emergencyTitle}</p>
         <p className="mt-1 leading-relaxed">{PUBLIC_COPY.report.emergencyBody}</p>
+        {phone && (
+          <p className="mt-2">
+            {PUBLIC_COPY.reportForm.emergencyCall}:{' '}
+            <a href={`tel:${phone}`} className="whitespace-nowrap font-bold underline underline-offset-2">
+              {displayPhone(phone)}
+            </a>
+          </p>
+        )}
       </div>
     </aside>
   );

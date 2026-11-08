@@ -77,7 +77,8 @@
             },
             "required": ["id", "label"]
           }
-        }
+        },
+        "emergencyContact": { "type": "string", "description": "Phone number shown on the property's Report page for emergencies. Empty or missing shows none (the default)." }
       },
       "required": ["name", "location", "units", "type"]
     },
@@ -269,7 +270,9 @@
         "verified": { "type": "boolean", "description": "True only when the server matched the phone to a tenant at this property." },
         "trackingToken": { "type": "string" },
         "qrToken": { "type": "string" },
-        "repeatOf": { "type": "string" }
+        "repeatOf": { "type": "string" },
+        "consentAt": { "type": "string", "format": "date-time", "description": "When a QR reporter agreed to the notice." },
+        "adultConfirmed": { "type": "boolean", "description": "A QR reporter confirmed they are 18 or older." }
       },
       "required": ["propertyId", "category", "description", "status", "createdAt"]
     }

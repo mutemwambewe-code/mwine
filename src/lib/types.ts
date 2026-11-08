@@ -67,6 +67,11 @@ export type Property = {
   type: 'Shopping Complex' | 'Boarding House' | 'Residential Apartments' | 'House' | 'Other';
   /** The named units. Missing on properties created before units had names. */
   unitList?: PropertyUnit[];
+  /**
+   * A phone number shown on this property's Report page for emergencies. Empty or
+   * missing means none is shown (the default).
+   */
+  emergencyContact?: string;
 };
 
 export type OverviewStats = {
@@ -194,6 +199,10 @@ export type MaintenanceTicket = {
   qrToken?: string;
   /** An earlier ticket from the same phone at this property within a day. */
   repeatOf?: string;
+  /** When the reporter agreed to the notice on the Report page. */
+  consentAt?: string;
+  /** The reporter confirmed they are 18 or older. */
+  adultConfirmed?: boolean;
 };
 
 export type QrCodeType = 'apply' | 'report';
