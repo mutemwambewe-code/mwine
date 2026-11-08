@@ -234,8 +234,11 @@
         "updatedAt": { "type": "string", "format": "date-time" },
         "tenantId": { "type": "string" },
         "notes": { "type": "string" },
-        "repeatOf": { "type": "string" },
-        "expireAt": { "type": "string", "format": "date-time", "description": "A Firestore timestamp. A TTL policy deletes the application then, 180 days after it arrived." }
+        "repeats": { "type": "number", "description": "Times the same phone applied again for this property within a day; those are not saved separately." },
+        "lastRepeatAt": { "type": "string", "format": "date-time" },
+        "adultConfirmed": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["qr"] },
+        "expireAt": { "type": "string", "format": "date-time", "description": "A Firestore timestamp. A TTL policy deletes the application then, 18 months after it arrived." }
       },
       "required": ["propertyId", "name", "phone", "status", "createdAt"]
     },

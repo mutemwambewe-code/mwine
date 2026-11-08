@@ -5,6 +5,7 @@ import { ApplyPage } from '@/components/public/apply-page';
 import { ReportPage } from '@/components/public/report-page';
 import { ScanBeacon } from '@/components/public/scan-beacon';
 import { PUBLIC_COPY } from '@/components/public/copy';
+import { turnstileMode, turnstileSiteKey } from '@/lib/qr/protect';
 import { resolveQrCode } from '@/lib/qr/resolve';
 
 // Every request looks the code up again, so a revoked or replaced code stops
@@ -16,7 +17,7 @@ const resolve = cache((token: string) => resolveQrCode(token));
 
 type Props = { params: Promise<{ token: string }> };
 
-const PRIVATE_PAGE = { robots: { index: false, follow: false }, referrer: 'no-referrer' } satisfies Metadata;
+const PRIVATE_PAGE = { robots: { index: false, follow: false }, referrer: 'strict-origin' } satisfies Metadata;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolved = await resolve((await params).token);
@@ -34,7 +35,11 @@ export default async function QrCodePage({ params }: Props) {
   const { view } = resolved;
   return (
     <>
-      {view.type === 'apply' ? <ApplyPage view={view} /> : <ReportPage view={view} />}
+      {view.type === 'apply' ? (
+        <ApplyPage view={view} check={turnstileMode()} siteKey={turnstileSiteKey()} />
+      ) : (
+        <ReportPage view={view} />
+      )}
       <ScanBeacon />
     </>
   );

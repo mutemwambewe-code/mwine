@@ -4,8 +4,8 @@
  * sites, never index them, and never show them inside another site's frame.
  * The pages are dynamic, so Next.js already marks them no-store.
  */
-const TOKEN_PAGE_HEADERS = [
-  { key: 'Referrer-Policy', value: 'no-referrer' },
+const tokenPageHeaders = (referrer) => [
+  { key: 'Referrer-Policy', value: referrer },
   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
 ];
@@ -58,8 +58,10 @@ const nextConfig = {
       },
       // Pages reached by a secret token in the URL (QR codes, report tracking).
       // Later rules override the one above for the same header.
-      { source: '/q/:path*', headers: TOKEN_PAGE_HEADERS },
-      { source: '/track/:path*', headers: TOKEN_PAGE_HEADERS },
+      // QR pages send their origin only, never the path that holds the token:
+      // the Turnstile bot check on their forms needs to know which site it is on.
+      { source: '/q/:path*', headers: tokenPageHeaders('strict-origin') },
+      { source: '/track/:path*', headers: tokenPageHeaders('no-referrer') },
     ];
   },
 };

@@ -68,7 +68,15 @@ export async function resolveQrCode(token: unknown, db: Firestore = getAdminDb()
     return { ...base, view: { type, property: publicProperty(property), units } };
   }
 
-  return { ...base, view: { type, property: publicProperty(property), waitingList: await looksFull(db, ownerUid, property) } };
+  return {
+    ...base,
+    view: {
+      type,
+      property: publicProperty(property),
+      waitingList: await looksFull(db, ownerUid, property),
+      controllerName: publicText(profileSnapshot.data()?.name, 80),
+    },
+  };
 }
 
 /**

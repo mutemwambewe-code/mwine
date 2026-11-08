@@ -243,6 +243,9 @@ export type TenantApplication = {
   /** True when every unit looked occupied, so the applicant joined the waiting list. */
   waitingList: boolean;
   consentAt: string;
+  /** The applicant ticked that they are 18 or older. */
+  adultConfirmed?: boolean;
+  source?: 'qr';
   status: TenantApplicationStatus;
   createdAt: string;
   updatedAt?: string;
@@ -250,9 +253,10 @@ export type TenantApplication = {
   tenantId?: string;
   /** The owner's own notes. */
   notes?: string;
-  /** An earlier application from the same phone for this property within a day. */
-  repeatOf?: string;
-  /** Firestore deletes the application at this time (a TTL policy), 180 days after it arrived. */
+  /** How many times the same phone applied again for this property within a day; those are not saved separately. */
+  repeats?: number;
+  lastRepeatAt?: string;
+  /** Firestore deletes the application at this time (a TTL policy), 18 months after it arrived. */
   expireAt?: unknown;
 };
 

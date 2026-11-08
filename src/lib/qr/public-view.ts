@@ -7,7 +7,13 @@ import type { PropertyUnit, TicketStatus } from '@/lib/types';
 
 export type PublicProperty = { name: string; location: string; type: string };
 
-export type PublicApplyView = { type: 'apply'; property: PublicProperty; waitingList: boolean };
+export type PublicApplyView = {
+  type: 'apply';
+  property: PublicProperty;
+  waitingList: boolean;
+  /** The landlord or manager as they named themselves: the person the form sends details to. Empty if unnamed. */
+  controllerName: string;
+};
 
 export type PublicReportView = {
   type: 'report';
