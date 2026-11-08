@@ -1,5 +1,7 @@
 import { randomBytes } from 'crypto';
+import { after } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { alertNewRequest, defaultAlertDeps } from '@/lib/requests/alerts';
 import { newReference } from '@/lib/qr/applications';
 import { REPORT_MESSAGES, parseReport, reportUnit } from '@/lib/qr/forms';
 import { publicReply, readPublicBody } from '@/lib/qr/http';
@@ -50,6 +52,23 @@ export async function POST(req: Request) {
 
     const outcome = await submitReport(getAdminDb(), code, input, unit, ip);
     if (outcome.status === 'rate-limited') return reply({ ok: false, error: 'rate-limited' }, 429);
+    // Saved first; the landlord's alert goes after the answer, and a failed alert loses nothing.
+    if (outcome.status === 'created') {
+      after(() =>
+        alertNewRequest(defaultAlertDeps(), code.ownerUid, {
+          type: 'report',
+          propertyName: code.property.name ?? '',
+          unit: unit.unit,
+          kind: input.kind,
+          category: input.category,
+          urgency: input.urgency,
+          reporterName: input.name,
+          verified: outcome.verified,
+          description: input.description,
+          reference: outcome.reference,
+        })
+      );
+    }
     return reply({ ok: true, reference: outcome.reference, trackingPath: `/track/${outcome.trackingToken}` }, 200);
   } catch (error) {
     console.error('[QR] Report not saved:', (error as { code?: unknown })?.code ?? 'unknown');

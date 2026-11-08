@@ -24,6 +24,7 @@ import { sendVerificationEmail } from '@/lib/verification-email';
 import { RentPaymentSettings } from '@/components/settings/rent-payment-settings';
 import { PlanStatusCard } from '@/components/settings/plan-status-card';
 import { YourDataSettings } from '@/components/settings/your-data-settings';
+import { RequestAlertSettings } from '@/components/settings/request-alert-settings';
 
 const SETTINGS_TABS = ['profile', 'payments', 'preferences', 'data'];
 
@@ -289,6 +290,7 @@ export default function SettingsPage() {
         </TabsContent>
 
         <TabsContent value="preferences" className="space-y-8 mt-10 outline-none">
+          <RequestAlertSettings />
           <div className="grid gap-8 sm:grid-cols-2">
             <Card className="border-border/50 shadow-xl shadow-primary/5 glass-card group transition-all duration-300 hover:scale-[1.01]">
               <CardHeader className="pb-4">
