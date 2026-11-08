@@ -30,13 +30,6 @@ service cloud.firestore {
     }
 
     /**
-     * @description Checks if the user is the owner of the existing document.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource.data != null && resource.data.userId == request.auth.uid;
-    }
-
-    /**
      * @description Checks a new profile starts with no paid access. Paid status is only
      * ever granted by the server, which uses the Admin SDK and bypasses these rules.
      */
