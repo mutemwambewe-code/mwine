@@ -21,6 +21,11 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { updateProfile } from 'firebase/auth';
 import { sendVerificationEmail } from '@/lib/verification-email';
+import { RentPaymentSettings } from '@/components/settings/rent-payment-settings';
+import { PlanStatusCard } from '@/components/settings/plan-status-card';
+import { YourDataSettings } from '@/components/settings/your-data-settings';
+
+const SETTINGS_TABS = ['profile', 'payments', 'preferences', 'data'];
 
 const formSchema = z.object({
   displayName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -37,6 +42,13 @@ export default function SettingsPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSendingVerification, setIsSendingVerification] = useState(false);
+  const [tab, setTab] = useState('profile');
+
+  // Opens a tab from a link such as /settings?tab=payments.
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    if (requested && SETTINGS_TABS.includes(requested)) setTab(requested);
+  }, []);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -124,15 +136,29 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <Tabs defaultValue="profile" className="w-full">
-        <TabsList className="inline-flex h-12 items-center justify-center rounded-2xl bg-muted/50 p-1 text-muted-foreground backdrop-blur-sm border border-border/50">
-          <TabsTrigger value="profile" className="rounded-xl px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
+        <TabsList className="inline-flex h-12 max-w-full items-center justify-start overflow-x-auto rounded-2xl bg-muted/50 p-1 text-muted-foreground backdrop-blur-sm border border-border/50">
+          <TabsTrigger value="profile" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Profile
           </TabsTrigger>
-          <TabsTrigger value="preferences" className="rounded-xl px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+          <TabsTrigger value="payments" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+            Rent payments
+          </TabsTrigger>
+          <TabsTrigger value="preferences" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Preferences
           </TabsTrigger>
+          <TabsTrigger value="data" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+            Your data
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="payments" className="mt-10 outline-none">
+          <RentPaymentSettings />
+        </TabsContent>
+
+        <TabsContent value="data" className="mt-10 outline-none">
+          <YourDataSettings />
+        </TabsContent>
 
         <TabsContent value="profile" className="space-y-8 mt-10 outline-none">
           <div className="grid gap-8 md:grid-cols-[1fr_250px]">
@@ -248,22 +274,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-6">
-              <Card className="border-primary/20 bg-primary/5 shadow-xl shadow-primary/10 glass-card">
-                <CardHeader className="pb-3 text-center">
-                  <div className="flex justify-center mb-4">
-                    <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
-                      <ShieldCheck className="h-6 w-6 text-primary-foreground" />
-                    </div>
-                  </div>
-                  <CardTitle className="text-primary text-xl font-bold">Pro Account</CardTitle>
-                  <CardDescription className="text-primary/70 font-medium">Lifetime Access Active</CardDescription>
-                </CardHeader>
-                <CardContent className="text-center pt-0">
-                  <p className="text-sm leading-relaxed text-foreground/80">
-                    You have unlocked all premium features of Assetta. Enjoy unlimited property management tools.
-                  </p>
-                </CardContent>
-              </Card>
+              <PlanStatusCard />
 
               <div className="rounded-2xl border border-border/50 bg-muted/20 p-6 space-y-4">
                 <h4 className="font-bold text-sm text-muted-foreground uppercase tracking-wider">Quick Actions</h4>

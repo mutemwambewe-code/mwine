@@ -29,6 +29,23 @@ import { useProperties } from '../properties/property-provider';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../ui/dropdown-menu';
 import { countries } from '@/lib/countries';
 import { Combobox } from '../ui/combobox';
+import { deleteField } from 'firebase/firestore';
+import { UnitPicker } from './unit-picker';
+
+/** Shrinks an image file to a small square JPEG thumbnail, as a data URL. */
+async function toThumbnail(file: File, size = 160): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('Not an image');
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('No canvas');
+  context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.82);
+}
 
 const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -36,7 +53,8 @@ const formSchema = z.object({
   countryCode: z.string().min(1, "Country code is required."),
   phone: z.string().min(1, 'Phone number is required.'),
   property: z.string().min(1, 'Please select a property.'),
-  unit: z.string().min(1, 'Room Name/Number is required.'),
+  unit: z.string().min(1, 'Choose the unit this tenant rents.'),
+  unitId: z.string().optional(),
   rentAmount: z.coerce.number().min(1, 'Rent amount must be positive.'),
   leaseStartDate: z.string().min(1, 'Lease start date is required.'),
   leaseEndDate: z.string().min(1, 'Lease end date is required.'),
@@ -79,7 +97,7 @@ const parsePhoneNumber = (fullPhoneNumber: string) => {
 
 export function EditTenant({ tenant, children }: EditTenantProps) {
   const [open, setOpen] = useState(false);
-  const { updateTenant } = useTenants();
+  const { updateTenant, tenants } = useTenants();
   const { properties } = useProperties();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,6 +109,8 @@ export function EditTenant({ tenant, children }: EditTenantProps) {
   });
   
   const selectedCountryCode = form.watch('countryCode');
+  const selectedPropertyName = form.watch('property');
+  const selectedProperty = useMemo(() => properties.find((p) => p.name === selectedPropertyName), [properties, selectedPropertyName]);
 
   const selectedCountry = useMemo(() => {
     return countries.find(c => c.dial_code === selectedCountryCode);
@@ -111,13 +131,19 @@ export function EditTenant({ tenant, children }: EditTenantProps) {
   
   function onSubmit(values: FormData) {
     const phoneDigits = values.phone.replace(/\D/g, '');
+    const { unitId, ...rest } = values;
     const updatedTenant: Tenant = {
       ...tenant,
-      ...values,
+      ...rest,
       email: values.email || '',
       phone: `${values.countryCode}${phoneDigits}`,
       avatarUrl: avatarPreview || values.avatarUrl || '',
+      ...(selectedProperty ? { propertyId: selectedProperty.id } : {}),
     };
+    // Firestore rejects undefined, so a cleared unit is deleted explicitly.
+    if (unitId) updatedTenant.unitId = unitId;
+    else if (tenant.unitId) (updatedTenant as Record<string, unknown>).unitId = deleteField();
+    else delete updatedTenant.unitId;
     updateTenant(updatedTenant);
     toast({
       title: 'Tenant Updated!',
@@ -135,16 +161,17 @@ export function EditTenant({ tenant, children }: EditTenantProps) {
     form.setValue('avatarUrl', '');
   }
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const dataUrl = reader.result as string;
-        setAvatarPreview(dataUrl);
-        form.setValue('avatarUrl', dataUrl);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      // Photos are kept inside the tenant record, which every page loads, so they
+      // are shrunk to a small thumbnail first (a few KB instead of a few MB).
+      const dataUrl = await toThumbnail(file);
+      setAvatarPreview(dataUrl);
+      form.setValue('avatarUrl', dataUrl);
+    } catch {
+      toast({ variant: 'destructive', title: 'Could not use that photo', description: 'Try a JPEG or PNG image.' });
     }
   };
 
@@ -292,7 +319,15 @@ export function EditTenant({ tenant, children }: EditTenantProps) {
                     render={({ field }) => (
                         <FormItem>
                         <FormLabel>Property</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            // A unit belongs to one property, so moving property clears it.
+                            form.setValue('unit', '');
+                            form.setValue('unitId', undefined);
+                          }}
+                          defaultValue={field.value}
+                        >
                             <FormControl>
                             <SelectTrigger>
                                 <SelectValue placeholder="Select a property" />
@@ -313,10 +348,18 @@ export function EditTenant({ tenant, children }: EditTenantProps) {
                         name="unit"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>Room Name/ Number</FormLabel>
-                            <FormControl>
-                                <Input placeholder="e.g. A01" {...field} />
-                            </FormControl>
+                            <FormLabel>Unit</FormLabel>
+                            <UnitPicker
+                                property={selectedProperty}
+                                tenants={tenants}
+                                currentTenantId={tenant.id}
+                                unitId={form.watch('unitId')}
+                                label={field.value}
+                                onChange={(unitId, label) => {
+                                    form.setValue('unitId', unitId);
+                                    field.onChange(label);
+                                }}
+                            />
                             <FormMessage />
                             </FormItem>
                         )}

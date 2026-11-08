@@ -25,7 +25,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   location: z.string().min(2, 'Location must be at least 2 characters.'),
-  units: z.coerce.number().int().min(1, 'There must be at least 1 unit.'),
   type: z.enum(['Shopping Complex', 'Boarding House', 'Residential Apartments', 'House', 'Other']),
 });
 
@@ -46,7 +45,6 @@ export function EditProperty({ property, children }: EditPropertyProps) {
     defaultValues: {
       name: property.name,
       location: property.location,
-      units: property.units,
       type: property.type,
     },
   });
@@ -69,7 +67,6 @@ export function EditProperty({ property, children }: EditPropertyProps) {
       form.reset({
         name: property.name,
         location: property.location,
-        units: property.units,
         type: property.type,
       });
     }
@@ -138,19 +135,9 @@ export function EditProperty({ property, children }: EditPropertyProps) {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="units"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Number of Units</FormLabel>
-                  <FormControl>
-                    <Input type="number" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <p className="text-xs text-muted-foreground">
+              Add, rename or remove units in the Units section of this property.
+            </p>
             <DialogFooter>
               <Button type="submit">Save Changes</Button>
             </DialogFooter>

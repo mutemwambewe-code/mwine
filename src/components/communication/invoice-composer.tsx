@@ -24,6 +24,7 @@ import { Mail, ShieldCheck, Info } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '../ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { InvoicePreview } from './invoice-preview';
+import { useRentPaymentDetails } from '@/hooks/use-rent-payment-details';
 import { useSearchParams } from 'next/navigation';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { useProperties } from '../properties/property-provider';
@@ -33,6 +34,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import Image from 'next/image';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/command';
 import { Label } from '@/components/ui/label';
+import { tenantInProperty } from '@/lib/units';
 
 
 const invoiceItemSchema = z.object({
@@ -51,6 +53,8 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
+const DEFAULT_NOTES = 'Please pay by the due date and quote the invoice number as your reference.';
+
 export function InvoiceComposer() {
   const { tenants, addInvoice, isInitialized } = useTenants();
   const { user } = useUser();
@@ -61,6 +65,7 @@ export function InvoiceComposer() {
   const tenantIdFromParams = searchParams.get('tenantId');
   const [editableRecipients, setEditableRecipients] = useState<Tenant[]>([]);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const { details: paymentDetails, landlordName } = useRentPaymentDetails();
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -70,7 +75,7 @@ export function InvoiceComposer() {
       groupId: '',
       dueDate: addDays(new Date(), 14),
       items: [{ description: 'Monthly Rent', amount: 0 }],
-      notes: 'Please pay the amount due by the specified date. Payments can be made via Mobile Money or Bank Transfer.',
+      notes: DEFAULT_NOTES,
     },
   });
 
@@ -96,7 +101,7 @@ export function InvoiceComposer() {
     if (selectedGroupId.startsWith('prop-')) {
       const propId = selectedGroupId.replace('prop-', '');
       const prop = properties.find(p => p.id === propId);
-      if (prop) return tenants.filter(t => t.property === prop.name && t.email);
+      if (prop) return tenants.filter(t => tenantInProperty(t, prop) && t.email);
     }
     return [];
   };
@@ -213,19 +218,19 @@ export function InvoiceComposer() {
         const res = await sendInvoiceEmail(idToken, single.invoice, single.tenantEmail, undefined, single.customNotes);
         if (res.success) {
           toast({
-            title: "Invoice Sent via Resend",
+            title: "Invoice sent",
             description: res.message,
           });
         } else if (!res.resendConfigured) {
           toast({
             variant: "destructive",
-            title: "Resend API Key Missing",
+            title: "Email is not set up yet",
             description: res.message,
           });
         } else {
           toast({
             variant: "destructive",
-            title: "Invoice Delivery Error",
+            title: "Invoice not sent",
             description: res.message,
           });
         }
@@ -234,19 +239,19 @@ export function InvoiceComposer() {
         const bulkRes = await sendBulkInvoiceEmails(idToken, bulkItems);
         if (bulkRes.success) {
           toast({
-            title: "Resend Bulk Invoices Dispatched",
-            description: `Successfully sent ${bulkRes.successCount} invoice email(s) via Resend Batch API.`,
+            title: "Invoices sent",
+            description: `${bulkRes.successCount} invoice${bulkRes.successCount === 1 ? '' : 's'} sent, each with a PDF copy.`,
           });
         } else if (!bulkRes.resendConfigured) {
           toast({
             variant: "destructive",
-            title: "Resend API Key Missing",
+            title: "Email is not set up yet",
             description: bulkRes.message,
           });
         } else {
           toast({
             variant: "destructive",
-            title: "Bulk Invoice Delivery Notice",
+            title: "Some invoices were not sent",
             description: `${bulkRes.successCount} sent, ${bulkRes.failCount} failed. ${bulkRes.message}`,
           });
         }
@@ -267,7 +272,7 @@ export function InvoiceComposer() {
       groupId: '',
       dueDate: addDays(new Date(), 14),
       items: [{ description: 'Monthly Rent', amount: 0 }],
-      notes: 'Please pay the amount due by the specified date. Payments can be made via Mobile Money or Bank Transfer.',
+      notes: DEFAULT_NOTES,
     });
     setEditableRecipients([]);
     setIsSending(false);
@@ -281,10 +286,10 @@ export function InvoiceComposer() {
             <CardTitle>Invoice Details</CardTitle>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
               <Mail className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Resend Batch API Integration</span>
+              <span>Branded email with PDF copy</span>
             </div>
           </div>
-          <CardDescription>Fill in the details to create and dispatch bulk invoices via Resend.</CardDescription>
+          <CardDescription>Invoice one tenant or a whole group. Each tenant gets a branded email with your payment details and a PDF copy.</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -511,6 +516,8 @@ export function InvoiceComposer() {
                     totalAmount={totalAmount}
                     dueDate={watchedValues.dueDate}
                     notes={watchedValues.notes}
+                    landlordName={landlordName}
+                    payment={paymentDetails}
                 />
             </CardContent>
         </div>

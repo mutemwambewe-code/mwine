@@ -3,7 +3,10 @@
 import { createContext, useContext, useState, type ReactNode, useEffect, useCallback, useMemo } from 'react';
 import type { MessageLog } from '@/lib/types';
 import { useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, updateDoc, query, orderBy, limit } from 'firebase/firestore';
+
+/** Messages kept live in the app. Older ones still load one at a time by ID. */
+export const RECENT_LOG_LIMIT = 500;
 import { useUser } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -26,11 +29,17 @@ export function MessageLogProvider({ children }: { children: ReactNode }) {
     return collection(firestore, 'users', user.uid, 'messagelogs');
   }, [firestore, user]);
 
-  const { data: messageLogs, isLoading: isLogsLoading } = useCollection<MessageLog>(logsCollection);
+  // Only the most recent messages are kept live, newest first. The log grows every
+  // day (more so with automations), and this provider wraps every page, so a full
+  // listener would read the account's whole history on every visit.
+  const recentLogsQuery = useMemoFirebase(() => {
+    if (!logsCollection) return null;
+    return query(logsCollection, orderBy('date', 'desc'), limit(RECENT_LOG_LIMIT));
+  }, [logsCollection]);
 
-  const sortedLogs = useMemo(() => {
-    return (messageLogs || []).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [messageLogs]);
+  const { data: messageLogs, isLoading: isLogsLoading } = useCollection<MessageLog>(recentLogsQuery);
+
+  const sortedLogs = useMemo(() => messageLogs ?? [], [messageLogs]);
 
   const addMessageLog = useCallback(async (messageData: Omit<MessageLog, 'id'> & { id?: string }) => {
     if (!logsCollection) return;

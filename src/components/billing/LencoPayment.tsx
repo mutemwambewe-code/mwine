@@ -34,6 +34,13 @@ interface LencoPaymentProps {
 const POLL_INTERVAL_MS = 5000;
 const POLL_LIMIT_MS = 3 * 60 * 1000;
 
+/**
+ * True while a Lenco payment window is open anywhere on the page. Kept outside
+ * the component so a double tap, a re-render or a remount can never open a
+ * second window on top of the first.
+ */
+let widgetOpen = false;
+
 declare global {
     interface Window {
         LencoPay: any;
@@ -62,6 +69,7 @@ export function LencoPayment({
     const [currentReference, setCurrentReference] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [waitedTooLong, setWaitedTooLong] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
     const hasAutoOpenedRef = useRef(false);
     const isInitiatingRef = useRef(false);
     const verifyInFlightRef = useRef(false);
@@ -79,6 +87,11 @@ export function LencoPayment({
             checkStatus();
         }
     }, [user?.uid]);
+
+    // Leaving the page while the window is open must not block the next payment.
+    useEffect(() => () => {
+        widgetOpen = false;
+    }, []);
 
     // While a payment waits for confirmation, check quietly every few seconds, so a
     // payment approved on the phone shows here without the user doing anything.
@@ -128,13 +141,13 @@ export function LencoPayment({
     };
 
     const handlePayment = async () => {
-        if (isInitiatingRef.current || status === 'initiating' || status === 'verifying') {
-            console.log("[LencoPayment] Payment already initiating or verifying, ignoring duplicate call.");
+        if (widgetOpen || isInitiatingRef.current || status === 'initiating' || status === 'verifying') {
             return;
         }
 
         // Reset state for new attempt
         setError(null);
+        setNotice(null);
 
         if (status === 'pending') {
             await verifyPayment(currentReference!);
@@ -180,9 +193,19 @@ export function LencoPayment({
                 await loadLencoSdk();
             }
 
-            console.log("[LencoPayment] Initializing widget with ref:", refToUse);
+            // Lenco ends a window with onSuccess, onClose or onConfirmationPending, and its
+            // docs do not promise only one fires, or only once. The first one ends this
+            // attempt; any later call is ignored, so a cancel is handled exactly once.
+            let ended = false;
+            const endWith = <A extends unknown[]>(handler: (...args: A) => void) => (...args: A) => {
+                if (ended) return;
+                ended = true;
+                widgetOpen = false;
+                isInitiatingRef.current = false;
+                handler(...args);
+            };
 
-            // ENSURE FRESH OBJECT ON EVERY CALL
+            widgetOpen = true;
             window.LencoPay.getPaid({
                 key: publicKey,
                 reference: refToUse,
@@ -194,26 +217,28 @@ export function LencoPayment({
                     lastName: lastName || user?.displayName?.split(' ').slice(1).join(' ') || '',
                     phone: phone || "0970000000",
                 },
-                onSuccess: (response: any) => {
-                    console.log("[LencoPayment] onSuccess:", response);
-                    isInitiatingRef.current = false;
-                    verifyPayment(response?.reference || refToUse);
-                },
-                onClose: () => {
-                    console.log("[LencoPayment] onClose");
-                    isInitiatingRef.current = false;
+                // Only the reference we created is checked, never one the widget reports.
+                onSuccess: endWith(() => {
+                    verifyPayment(refToUse);
+                }),
+                onClose: endWith(() => {
                     setStatus('idle');
+                    setNotice('Payment cancelled. You have not been charged.');
                     if (onClose) onClose();
-                },
-                onConfirmationPending: () => {
-                    console.log("[LencoPayment] onConfirmationPending");
-                    isInitiatingRef.current = false;
+                }),
+                // Lenco also uses this when the window is closed before it has checked the
+                // payment, which includes closing without paying. Ask Lenco straight away:
+                // a payment that was never started goes back to the Pay button with one
+                // notice, instead of showing "waiting for confirmation".
+                onConfirmationPending: endWith(() => {
                     setStatus('pending');
-                },
+                    verifyPayment(refToUse, { silent: true, closedWindow: true });
+                }),
             });
 
         } catch (err: any) {
             console.error("[LencoPayment] handlePayment error:", err);
+            widgetOpen = false;
             isInitiatingRef.current = false;
             setStatus('idle');
             setError(err.message);
@@ -221,7 +246,10 @@ export function LencoPayment({
         }
     };
 
-    const verifyPayment = async (ref: string, { silent = false }: { silent?: boolean } = {}) => {
+    const verifyPayment = async (
+        ref: string,
+        { silent = false, closedWindow = false }: { silent?: boolean; closedWindow?: boolean } = {}
+    ) => {
         // One check at a time, so polling and a manual re-check never overlap.
         if (verifyInFlightRef.current) return;
         verifyInFlightRef.current = true;
@@ -244,7 +272,9 @@ export function LencoPayment({
             const finished = ['failed', 'rejected', 'not_started'].includes(data.status) || res.status === 404;
             if (finished) {
                 setStatus('idle');
-                const message = data.status === 'not_started' || res.status === 404
+                const neverStarted = data.status === 'not_started' || res.status === 404;
+                if (neverStarted && closedWindow) setNotice('Payment cancelled. You have not been charged.');
+                const message = neverStarted
                     ? null
                     : data.status === 'rejected'
                         ? data.message
@@ -312,6 +342,9 @@ export function LencoPayment({
             )}
 
             {error && <p className="text-[10px] text-destructive text-center">{error}</p>}
+            {!error && notice && status === 'idle' && (
+                <p role="status" className="text-xs text-muted-foreground text-center">{notice}</p>
+            )}
         </div>
     );
 }

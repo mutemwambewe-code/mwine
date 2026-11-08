@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { collection } from 'firebase/firestore';
+import { collection, limit, orderBy, query } from 'firebase/firestore';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import {
@@ -36,19 +36,17 @@ export function SmartInvoicePanel() {
   const [isConnecting, setIsConnecting] = useState(false);
   const [device, setDevice] = useState({ tpin: '', branchId: '000', deviceSerial: '' });
 
-  const invoicesCollection = useMemoFirebase(
-    () => (firestore && user ? collection(firestore, 'users', user.uid, 'invoices') : null),
+  // Only the invoices shown are read, not the account's whole invoice history.
+  const recentInvoicesQuery = useMemoFirebase(
+    () =>
+      firestore && user
+        ? query(collection(firestore, 'users', user.uid, 'invoices'), orderBy('issueDate', 'desc'), limit(RECENT_INVOICES))
+        : null,
     [firestore, user]
   );
-  const { data: invoices } = useCollection<Invoice>(invoicesCollection);
+  const { data: invoices } = useCollection<Invoice>(recentInvoicesQuery);
 
-  const recentInvoices = useMemo(
-    () =>
-      [...(invoices ?? [])]
-        .sort((a, b) => new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime())
-        .slice(0, RECENT_INVOICES),
-    [invoices]
-  );
+  const recentInvoices = useMemo(() => invoices ?? [], [invoices]);
 
   const refresh = useCallback(async () => {
     if (!user) return;

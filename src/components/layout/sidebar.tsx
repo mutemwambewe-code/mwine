@@ -9,6 +9,7 @@ import { CreditCard } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { AppLogo } from './app-logo';
 import { navLinks, settingsLink } from './nav-links';
+import { RequestCountBadge } from '@/components/requests/request-count-badge';
 
 export function Sidebar() {
     const pathname = usePathname();
@@ -28,7 +29,7 @@ export function Sidebar() {
                     </div>
 
                     <nav className="flex-1 w-full overflow-y-auto no-scrollbar flex flex-col items-center gap-3 py-2">
-                        {navLinks.map(({ href, label, icon: Icon, isPrimary }, index) => {
+                        {navLinks.map(({ href, label, icon: Icon, isPrimary, showsRequestCount }, index) => {
                             const isActive = pathname.startsWith(href);
                             return (
                                 <React.Fragment key={href}>
@@ -46,6 +47,7 @@ export function Sidebar() {
                                             >
                                                 <Icon className={cn("h-6 w-6 transition-transform group-hover:scale-110", isPrimary && "h-7 w-7")} />
                                                 <span className="sr-only">{label}</span>
+                                                {showsRequestCount && <RequestCountBadge variant="dot" />}
                                                 {isActive && (
                                                     <span className="absolute -left-1 top-3 h-6 w-1 rounded-r-full bg-primary-foreground" />
                                                 )}

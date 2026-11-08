@@ -17,6 +17,7 @@ import { useProperties } from './property-provider';
 import { useToast } from '@/hooks/use-toast';
 import { AddProperty } from './add-property';
 import { EditProperty } from './edit-property';
+import { occupiedUnitCount } from '@/lib/units';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,7 +38,7 @@ export function PropertyList() {
   const { toast } = useToast();
 
   const propertiesWithOccupancy = properties.map(p => {
-    const occupiedCount = tenants.filter(t => t.property === p.name).length;
+    const occupiedCount = occupiedUnitCount(p, tenants);
     return { ...p, occupied: occupiedCount };
   });
 

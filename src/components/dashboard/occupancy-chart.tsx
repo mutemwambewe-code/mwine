@@ -14,6 +14,7 @@ import { useTenants } from '../tenants/tenant-provider';
 import { useProperties } from '../properties/property-provider';
 import { useState, useMemo, useEffect } from 'react';
 import { Skeleton } from '../ui/skeleton';
+import { occupiedUnitCount } from '@/lib/units';
 
 const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
@@ -43,7 +44,7 @@ export function OccupancyChart() {
 
   const occupancyByProperty = useMemo(() => {
     return properties.map(property => {
-      const occupied = tenants.filter(t => t.property === property.name).length;
+      const occupied = occupiedUnitCount(property, tenants);
       return {
         name: property.name,
         occupied,

@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import Image from 'next/image';
-import { ArrowLeft, Edit, Mail, MessageSquare, Phone, Trash2, FileText, FileSpreadsheet, Send } from 'lucide-react';
+import { ArrowLeft, Edit, Mail, MessageSquare, Phone, Trash2, FileText, FileSpreadsheet, Send, Zap } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { LogPayment } from '@/components/tenants/log-payment';
 import { EditTenant } from '@/components/tenants/edit-tenant';
@@ -37,7 +38,7 @@ const statusStyles = {
 
 function TenantDetailPage({ title }: { title?: string }) {
   const params = useParams();
-  const { tenants, deleteTenant, deletePayment } = useTenants();
+  const { tenants, deleteTenant, deletePayment, updateTenant } = useTenants();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -137,6 +138,32 @@ function TenantDetailPage({ title }: { title?: string }) {
                   <span className='font-semibold'>{format(new Date(tenant.leaseEndDate), 'PPP')}</span>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="flex items-start justify-between gap-4 p-4">
+              <div>
+                <label htmlFor="tenant-automations" className="flex items-center gap-2 text-sm font-semibold">
+                  <Zap className="h-4 w-4 text-primary" aria-hidden />
+                  Automatic messages
+                </label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {tenant.remindersPaused
+                    ? 'Paused. Assetta will not send this tenant reminders or receipts.'
+                    : <>Reminders and receipts follow your <Link href="/automations" className="text-primary underline-offset-4 hover:underline">Automations</Link> settings.</>}
+                </p>
+              </div>
+              <Switch
+                id="tenant-automations"
+                checked={!tenant.remindersPaused}
+                onCheckedChange={(on) => {
+                  updateTenant({ ...tenant, remindersPaused: !on });
+                  toast({
+                    title: on ? 'Automatic messages resumed' : 'Automatic messages paused',
+                    description: on ? `${tenant.name} will receive reminders again.` : `Assetta will not message ${tenant.name} automatically.`,
+                  });
+                }}
+              />
             </CardContent>
           </Card>
           <Card>

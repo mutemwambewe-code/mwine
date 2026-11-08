@@ -80,18 +80,28 @@ export function PlanChooser({ userProfile }: { userProfile: UserProfile }) {
         </p>
         <PlanConfigurator initialPlan={startingPlan(summary, billableUnits)} lockedUnits={billableUnits}>
           {(plan, quote) => (
-            <LencoPayment
-              amount={quote.amountDue}
-              plan={plan}
-              reference={reference}
-              firstName={userProfile.name?.split(' ')[0] || ''}
-              lastName={userProfile.name?.split(' ').slice(1).join(' ') || ''}
-              email={userProfile.email || undefined}
-              phone={userProfile.phone || undefined}
-              autoOpen={false}
-              className="w-full bg-brand-orange font-bold text-brand-navy hover:bg-[#FF8A3D]"
-              onClose={() => setAttempt((current) => current + 1)}
-            />
+            <>
+              <LencoPayment
+                amount={quote.amountDue}
+                plan={plan}
+                reference={reference}
+                firstName={userProfile.name?.split(' ')[0] || ''}
+                lastName={userProfile.name?.split(' ').slice(1).join(' ') || ''}
+                email={userProfile.email || undefined}
+                phone={userProfile.phone || undefined}
+                autoOpen={false}
+                className="w-full bg-brand-orange font-bold text-brand-navy hover:bg-[#FF8A3D]"
+                onClose={() => setAttempt((current) => current + 1)}
+              />
+              {/* Refund and terms information the Electronic Communications and Transactions Act requires before payment (ss63, 66). */}
+              <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">
+                By paying you agree to the{' '}
+                <a href="/terms" target="_blank" rel="noopener" className="font-semibold underline">
+                  Terms of Service
+                </a>
+                . Plans do not renew automatically, and you can cancel within 7 days of paying for a full refund.
+              </p>
+            </>
           )}
         </PlanConfigurator>
       </div>

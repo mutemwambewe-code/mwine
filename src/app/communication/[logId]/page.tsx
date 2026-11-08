@@ -6,17 +6,41 @@ import { useMessageLog } from '@/components/communication/message-log-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, MessageSquare, Calendar, User, Tag, CheckCircle, XCircle } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Calendar, User, Tag, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { doc } from 'firebase/firestore';
+import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import type { MessageLog } from '@/lib/types';
 import { format } from 'date-fns';
 import Link from 'next/link';
 
 function MessageLogDetailPage({ title }: { title?: string }) {
   const params = useParams();
   const router = useRouter();
-  const { messageLogs } = useMessageLog();
-  
+  const { messageLogs, isInitialized } = useMessageLog();
+  const firestore = useFirestore();
+  const { user } = useUser();
+
   const logId = params.logId as string;
-  const log = messageLogs.find((l) => l.id === logId);
+  const recent = messageLogs.find((l) => l.id === logId);
+
+  // Only recent messages are loaded app-wide, so an older one is read on its own.
+  const olderLogRef = useMemoFirebase(
+    () =>
+      !recent && isInitialized && user && typeof logId === 'string' && /^[^/]{1,200}$/.test(logId)
+        ? doc(firestore, 'users', user.uid, 'messagelogs', logId)
+        : null,
+    [Boolean(recent), isInitialized, user, firestore, logId]
+  );
+  const { data: olderLog, isLoading: isOlderLoading } = useDoc<MessageLog>(olderLogRef);
+  const log = recent ?? olderLog ?? undefined;
+
+  if (!log && (!isInitialized || isOlderLoading)) {
+    return (
+      <div className="flex h-full flex-1 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   if (!log) {
     return (

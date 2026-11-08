@@ -64,8 +64,21 @@
         "id": { "type": "string" },
         "name": { "type": "string" },
         "location": { "type": "string" },
-        "units": { "type": "number" },
-        "type": { "type": "string" }
+        "units": { "type": "number", "description": "Billing counts this. Equals the length of unitList when unitList is set." },
+        "type": { "type": "string" },
+        "unitList": {
+          "type": "array",
+          "description": "The named units. Missing on properties made before units had names.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "description": "Stable ID that tenants, QR reports and applications point to." },
+              "label": { "type": "string", "description": "The name shown, such as Flat 3 or A1." }
+            },
+            "required": ["id", "label"]
+          }
+        },
+        "emergencyContact": { "type": "string", "description": "Phone number shown on the property's Report page for emergencies. Empty or missing shows none (the default)." }
       },
       "required": ["name", "location", "units", "type"]
     },
@@ -84,7 +97,9 @@
         "rentStatus": { "type": "string" },
         "rentAmount": { "type": "number" },
         "leaseStartDate": { "type": "string" },
-        "leaseEndDate": { "type": "string" }
+        "leaseEndDate": { "type": "string" },
+        "propertyId": { "type": "string", "description": "Older tenants link by property name instead." },
+        "unitId": { "type": "string", "description": "The unit's ID in the property's unitList. Missing on older tenants." }
       },
       "required": ["name", "property", "unit", "phone", "email", "rentAmount", "leaseStartDate", "leaseEndDate"]
     },
@@ -161,6 +176,105 @@
         "billUrl": { "type": "string" }
       },
       "required": ["propertyId", "propertyName", "utilityType", "billingPeriodStart", "billingPeriodEnd", "amount", "dueDate", "status"]
+    },
+    "QrCode": {
+      "title": "QR Code",
+      "description": "A code printed on a poster. Only the server writes it, and the owner can read their own. The token (the document ID) is the only thing in the printed URL.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "description": "128 random bits, base64url." },
+        "ownerUid": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "type": { "type": "string", "enum": ["apply", "report"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "revokedAt": { "type": ["string", "null"], "format": "date-time" },
+        "scanCount": { "type": "number", "description": "A plain counter with no visitor data." },
+        "lastScannedAt": { "type": ["string", "null"], "format": "date-time" },
+        "scanHour": { "type": "string", "description": "The hour (UTC, YYYY-MM-DDTHH) that scanHourCount counts, for the hourly cap." },
+        "scanHourCount": { "type": "number" },
+        "expireAt": { "type": "string", "format": "date-time", "description": "Set when a code is turned off; the TTL policy deletes it 400 days later." }
+      },
+      "required": ["ownerUid", "propertyId", "type", "status", "createdAt", "scanCount"]
+    },
+    "QrSlot": {
+      "title": "QR Code Slot",
+      "description": "Server-only. Which code is live for a property and type, and how many codes it was given today. Every change to a code runs in a transaction on this document.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "type": { "type": "string", "enum": ["apply", "report"] },
+        "token": { "type": ["string", "null"], "description": "The live code's token, or null once turned off." },
+        "changeDay": { "type": "string", "description": "Lusaka date (YYYY-MM-DD) that changesToday counts." },
+        "changesToday": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "propertyId", "type"]
+    },
+    "TenantApplication": {
+      "title": "Tenant Application",
+      "description": "A rental application from an Apply QR code. Only the server creates it. The owner can change the status, notes and linked tenant.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string" },
+        "propertyName": { "type": "string" },
+        "qrToken": { "type": "string" },
+        "reference": { "type": "string", "description": "Such as AST-4F7K2." },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "desiredUnit": { "type": "string" },
+        "moveInDate": { "type": "string", "format": "date" },
+        "occupants": { "type": "number" },
+        "message": { "type": "string" },
+        "waitingList": { "type": "boolean" },
+        "consentAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["new", "contacted", "approved", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "tenantId": { "type": "string" },
+        "notes": { "type": "string" },
+        "repeats": { "type": "number", "description": "Times the same phone applied again for this property within a day; those are not saved separately." },
+        "lastRepeatAt": { "type": "string", "format": "date-time" },
+        "adultConfirmed": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["qr"] },
+        "expireAt": { "type": "string", "format": "date-time", "description": "A Firestore timestamp. A TTL policy deletes the application then, 18 months after it arrived." }
+      },
+      "required": ["propertyId", "name", "phone", "status", "createdAt"]
+    },
+    "MaintenanceTicket": {
+      "title": "Maintenance Ticket",
+      "description": "A maintenance request or complaint. Owners log their own (source manual). QR reports (source qr) are created only by the server and keep what the reporter sent.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string" },
+        "propertyName": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["maintenance", "complaint"] },
+        "category": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["emergency", "high", "normal"] },
+        "description": { "type": "string" },
+        "photos": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "cost": { "type": "number" },
+        "assignedVendorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "source": { "type": "string", "enum": ["qr", "manual"] },
+        "reference": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "reporterPhone": { "type": "string" },
+        "unit": { "type": "string" },
+        "unitId": { "type": "string" },
+        "verified": { "type": "boolean", "description": "True only when the server matched the phone to a tenant at this property." },
+        "trackingToken": { "type": "string" },
+        "qrToken": { "type": "string" },
+        "repeatOf": { "type": "string" },
+        "consentAt": { "type": "string", "format": "date-time", "description": "When a QR reporter agreed to the notice." },
+        "adultConfirmed": { "type": "boolean", "description": "A QR reporter confirmed they are 18 or older." }
+      },
+      "required": ["propertyId", "category", "description", "status", "createdAt"]
     }
   },
   "auth": {
@@ -197,6 +311,22 @@
     "/users/{userId}/utilitybills/{utilityBillId}": {
       "schema": { "$ref": "#/entities/UtilityBill" },
       "description": "Stores utility bills for a user's properties."
+    },
+    "/users/{userId}/maintenance_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/MaintenanceTicket" },
+      "description": "Maintenance requests and complaints, logged by hand or from Report QR codes."
+    },
+    "/users/{userId}/tenant_applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/TenantApplication" },
+      "description": "Rental applications from Apply QR codes."
+    },
+    "/qr_codes/{token}": {
+      "schema": { "$ref": "#/entities/QrCode" },
+      "description": "QR codes. Only the server writes them; owners read their own."
+    },
+    "/qr_slots/{uid}:{propertyId}:{type}": {
+      "schema": { "$ref": "#/entities/QrSlot" },
+      "description": "Server-only. One per property and code type."
     }
   }
 }

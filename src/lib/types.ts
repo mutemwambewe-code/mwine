@@ -5,7 +5,10 @@ export type Tenant = {
   name: string;
   avatarUrl: string; // Was avatarId
   property: string;
+  /** The unit's label, kept for display. */
   unit: string;
+  /** The unit's stable ID in the property's unitList. Missing on older tenants. */
+  unitId?: string;
   phone: string;
   email: string | '';
   rentStatus: 'Paid' | 'Pending' | 'Overdue' | 'Expired';
@@ -17,6 +20,10 @@ export type Tenant = {
   nextDueDate?: string;
   propertyId?: string; // Added propertyId
   balance?: number; // Added balance for improved rent tracking
+  /** When true, Assetta sends this tenant no automated messages. */
+  remindersPaused?: boolean;
+  /** When the tenant's first SMS carried the data-rights notice (Data Protection Act, s61(5)). Set by the server. */
+  privacyNoticeSentAt?: string;
 };
 
 export type Subscription = {
@@ -47,13 +54,24 @@ export type EnrichedPayment = Payment & {
   unit: string;
 };
 
+/** One rentable space in a property. See src/lib/units.ts. */
+export type PropertyUnit = { id: string; label: string };
+
 export type Property = {
   id: string;
   name: string;
   location: string;
+  /** How many units the property has. Billing counts this; it equals unitList.length when unitList is set. */
   units: number;
   occupied: number;
   type: 'Shopping Complex' | 'Boarding House' | 'Residential Apartments' | 'House' | 'Other';
+  /** The named units. Missing on properties created before units had names. */
+  unitList?: PropertyUnit[];
+  /**
+   * A phone number shown on this property's Report page for emergencies. Empty or
+   * missing means none is shown (the default).
+   */
+  emergencyContact?: string;
 };
 
 export type OverviewStats = {
@@ -73,9 +91,15 @@ export type MessageLog = {
   tenantName: string;
   message: string;
   date: string;
-  method: 'SMS' | 'WhatsApp';
+  method: 'SMS' | 'WhatsApp' | 'Email';
   direction?: 'incoming' | 'outgoing'; // Add direction
   status?: string; // For delivery reports
+  /** 'automation' when Assetta sent it on the landlord's behalf. */
+  source?: 'manual' | 'automation';
+  /** What prompted an automated message, such as 'before_due'. */
+  kind?: string;
+  /** `${tenantId}|${key}` for automated messages, matching the planner's keys. */
+  automationKey?: string;
 }
 
 export type Template = {
@@ -127,18 +151,122 @@ export type Lease = {
   signatureStatus?: 'pending' | 'signed';
 };
 
+export type TicketKind = 'maintenance' | 'complaint';
+export type TicketUrgency = 'emergency' | 'high' | 'normal';
+export type TicketStatus = 'open' | 'in_progress' | 'resolved';
+
+/**
+ * users/{uid}/maintenance_tickets/{id}: a maintenance request or complaint.
+ * The owner can log one by hand (source 'manual'). Reports from a Report QR code
+ * (source 'qr') are created only by the server, and the rules stop the owner
+ * changing what the reporter sent.
+ */
 export type MaintenanceTicket = {
   id: string;
-  userId: string;
+  /** Older tickets carried the owner's ID. The document path already says whose it is. */
+  userId?: string;
   propertyId: string;
-  tenantId: string;
-  category: 'Plumbing' | 'Electrical' | 'Structural' | 'Other';
+  /** The property's name when the ticket was made, kept if the property is deleted. */
+  propertyName?: string;
+  /** Set when the reporter's phone matched a tenant at this property, or by the owner. */
+  tenantId?: string;
+  kind?: TicketKind;
+  /** One of the categories in src/lib/qr/shared.ts for the ticket's kind. */
+  category: string;
+  urgency?: TicketUrgency;
   description: string;
+  /** IDs of the ticket's photos. */
   photos: string[];
-  status: 'open' | 'in_progress' | 'resolved';
+  status: TicketStatus;
   cost: number;
   assignedVendorId?: string;
   createdAt: string;
+  updatedAt?: string;
+  source?: 'qr' | 'manual';
+  /** The short reference given to the reporter, such as AST-4F7K2. */
+  reference?: string;
+  reporterName?: string;
+  reporterPhone?: string;
+  /** The unit's label, as chosen or typed by the reporter. */
+  unit?: string;
+  /** The unit's stable ID, when the reporter picked a named unit. */
+  unitId?: string;
+  /** True only when the server matched the reporter's phone to a tenant at this property. */
+  verified?: boolean;
+  /** The reporter's status page is /track/{trackingToken}. */
+  trackingToken?: string;
+  /** The code the report came through. */
+  qrToken?: string;
+  /** An earlier ticket from the same phone at this property within a day. */
+  repeatOf?: string;
+  /** When the reporter agreed to the notice on the Report page. */
+  consentAt?: string;
+  /** The reporter confirmed they are 18 or older. */
+  adultConfirmed?: boolean;
+};
+
+export type QrCodeType = 'apply' | 'report';
+
+/**
+ * qr_codes/{token} (top level): a code printed on a poster. Only the server
+ * writes these; an owner can read their own. The token is the document ID, and
+ * the only thing printed in the code.
+ */
+export type QrCode = {
+  token: string;
+  ownerUid: string;
+  propertyId: string;
+  type: QrCodeType;
+  status: 'active' | 'revoked';
+  createdAt: string;
+  revokedAt: string | null;
+  /** A plain counter: no IP, device or visitor data. */
+  scanCount: number;
+  lastScannedAt?: string | null;
+  /** Set when a code is turned off; a TTL policy deletes the record QR_RECORD_RETENTION_DAYS later. */
+  expireAt?: unknown;
+};
+
+export type TenantApplicationStatus = 'new' | 'contacted' | 'approved' | 'declined';
+
+/**
+ * users/{uid}/tenant_applications/{id}: a rental application from an Apply QR
+ * code. Only the server creates these. The owner can change the status (and
+ * link the tenant they add), but not what the applicant wrote.
+ */
+export type TenantApplication = {
+  id: string;
+  propertyId: string;
+  /** The property's name when the application arrived. */
+  propertyName: string;
+  qrToken: string;
+  reference: string;
+  name: string;
+  phone: string;
+  email: string;
+  /** The unit or kind of room the applicant wants, in their words. */
+  desiredUnit: string;
+  moveInDate: string;
+  occupants: number;
+  message: string;
+  /** True when every unit looked occupied, so the applicant joined the waiting list. */
+  waitingList: boolean;
+  consentAt: string;
+  /** The applicant ticked that they are 18 or older. */
+  adultConfirmed?: boolean;
+  source?: 'qr';
+  status: TenantApplicationStatus;
+  createdAt: string;
+  updatedAt?: string;
+  /** The tenant the owner added from this application. */
+  tenantId?: string;
+  /** The owner's own notes. */
+  notes?: string;
+  /** How many times the same phone applied again for this property within a day; those are not saved separately. */
+  repeats?: number;
+  lastRepeatAt?: string;
+  /** Firestore deletes the application at this time (a TTL policy), 18 months after it arrived. */
+  expireAt?: unknown;
 };
 
 export type Vendor = {
@@ -198,4 +326,16 @@ export interface UserProfile {
   current_period_end: string | null;
   tax_tpin?: string;
   vat_registered?: boolean;
+  /** The Terms and Privacy Policy version this account accepted. Written only by the server. */
+  legal_consent?: LegalConsent;
+  /** When the account holder asked for their account to be deleted. Written only by the server. */
+  deletion_requested_at?: string;
 }
+
+export type LegalConsent = {
+  version: string;
+  acceptedAt: string;
+  /** Consent to storage with providers outside Zambia (Data Protection Act, s71). */
+  transferConsent: boolean;
+  source: 'signup' | 'prompt';
+};

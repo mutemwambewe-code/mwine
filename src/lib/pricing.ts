@@ -46,6 +46,35 @@ export const PLANS = [
     },
 ] as const;
 
+/**
+ * Features reserved for particular plans. Check with planIncludes on the server
+ * before doing the work, and in the browser only to decide what to show.
+ */
+export const PLAN_FEATURES = {
+    /** QR codes for tenant applications and maintenance reports. */
+    qrCodes: ['portfolio'],
+} as const satisfies Record<string, readonly PlanTierKey[]>;
+
+type PlanTierKey = (typeof PLANS)[number]['key'];
+export type PlanFeature = keyof typeof PLAN_FEATURES;
+
+/** Features a current free trial includes, so landlords can try them before choosing a plan. */
+export const TRIAL_FEATURES: readonly PlanFeature[] = ['qrCodes'];
+
+/**
+ * Who is asking. Build it with planAccess in src/lib/subscription-access.ts,
+ * which sets isTrial only while the trial is current and tier only while paid
+ * access is current.
+ */
+export type PlanAccess = { tier?: string | null; isAdmin?: boolean; isTrial?: boolean };
+
+/** Owner (admin) accounts get every feature, whatever their plan. */
+export function planIncludes(access: PlanAccess, feature: PlanFeature): boolean {
+    if (access.isAdmin) return true;
+    if (access.isTrial) return TRIAL_FEATURES.includes(feature);
+    return (PLAN_FEATURES[feature] as readonly string[]).includes(String(access.tier));
+}
+
 /** Yearly plans pay for 10 months and get 12: two months included, about 17% less. */
 export const YEARLY_PAID_MONTHS = 10;
 

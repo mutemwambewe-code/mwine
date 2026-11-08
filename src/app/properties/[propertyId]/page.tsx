@@ -33,6 +33,9 @@ import { format } from 'date-fns';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { EditUtilityBill } from '@/components/utilities/edit-utility-bill';
 import { AddUtilityBill } from '@/components/utilities/add-utility-bill';
+import { UnitManager } from '@/components/properties/unit-manager';
+import { QrCodesSection } from '@/components/properties/qr-codes-section';
+import { occupancyByUnit, propertyUnits, tenantInProperty } from '@/lib/units';
 
 const rentStatusStyles = {
   Paid: 'success',
@@ -78,8 +81,12 @@ function PropertyDetailPage({}) {
     );
   }
 
-  const tenantsInProperty = tenants.filter(t => t.property === property.name);
-  const occupancyRate = property.units > 0 ? (tenantsInProperty.length / property.units) * 100 : 0;
+  const tenantsInProperty = tenants.filter((t) => tenantInProperty(t, property));
+  // With named units, occupancy counts units with someone in them, so two tenants
+  // sharing a boarding-house room count once.
+  const namedUnits = propertyUnits(property);
+  const occupiedUnits = namedUnits ? occupancyByUnit(property, tenants).size : tenantsInProperty.length;
+  const occupancyRate = property.units > 0 ? Math.min(100, (occupiedUnits / property.units) * 100) : 0;
   const billsForProperty = utilityBills.filter(b => b.propertyId === property.id).slice(0, 5); // show recent 5
 
   const handleRowClick = (tenantId: string) => {
@@ -169,7 +176,7 @@ function PropertyDetailPage({}) {
                     <Users className="h-8 w-8 text-muted-foreground" />
                     <div>
                         <p className="text-sm text-muted-foreground">Occupancy</p>
-                        <p className="text-xl font-bold">{tenantsInProperty.length} / {property.units}</p>
+                        <p className="text-xl font-bold">{occupiedUnits} / {property.units}</p>
                     </div>
                 </div>
                  <div className="flex flex-col justify-center gap-2 p-4 border rounded-lg md:col-span-2">
@@ -181,6 +188,10 @@ function PropertyDetailPage({}) {
                 </div>
             </CardContent>
         </Card>
+
+        <UnitManager property={property} tenants={tenants} />
+
+        <QrCodesSection property={property} />
 
         <Card>
             <CardHeader>
