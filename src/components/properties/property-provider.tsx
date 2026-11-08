@@ -7,6 +7,7 @@ import { collection, doc, setDoc, writeBatch, query, where, getDocs, type Docume
 import { useUser } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { turnOffPropertyCodes } from '@/app/actions/qr-codes';
 
 /** A tenant whose unit changes when units are saved. */
 export type TenantUnitUpdate = { tenantId: string; unitId: string; label: string };
@@ -123,6 +124,13 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
         const finalBatch = writeBatch(firestore);
         finalBatch.delete(doc(propertiesCollection, propertyId));
         await finalBatch.commit();
+
+        // Its printed QR codes already show the neutral page once the property is
+        // gone; this marks them turned off and clears their slots. Best effort.
+        user
+          .getIdToken()
+          .then((idToken) => turnOffPropertyCodes(idToken, propertyId))
+          .catch(() => {});
     } catch (error: any) {
         console.error("Error deleting property and associated tenants:", error);
          const permissionError = new FirestorePermissionError({

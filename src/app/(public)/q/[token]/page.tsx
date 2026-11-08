@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ApplyPage } from '@/components/public/apply-page';
 import { ReportPage } from '@/components/public/report-page';
+import { ScanBeacon } from '@/components/public/scan-beacon';
 import { PUBLIC_COPY } from '@/components/public/copy';
 import { resolveQrCode } from '@/lib/qr/resolve';
 
@@ -31,5 +32,10 @@ export default async function QrCodePage({ params }: Props) {
 
   // Only the view is rendered. The owner's ID and the property ID never reach the page.
   const { view } = resolved;
-  return view.type === 'apply' ? <ApplyPage view={view} /> : <ReportPage view={view} />;
+  return (
+    <>
+      {view.type === 'apply' ? <ApplyPage view={view} /> : <ReportPage view={view} />}
+      <ScanBeacon />
+    </>
+  );
 }

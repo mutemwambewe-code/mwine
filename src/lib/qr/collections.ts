@@ -11,3 +11,10 @@ export const QR_TRACKING = 'qr_tracking';
 export const QR_DEDUPE = 'qr_dedupe';
 /** rate_limits/{key}: counters for public forms, keyed by hashed IP or token. */
 export const RATE_LIMITS = 'rate_limits';
+/**
+ * qr_slots/{uid}:{propertyId}:{type}: which code is live for a property and
+ * type, and how many codes it has been given today. Every change to a code runs
+ * in a transaction on this document, so a property never has two live codes of
+ * one type.
+ */
+export const QR_SLOTS = 'qr_slots';

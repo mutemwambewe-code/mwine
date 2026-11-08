@@ -12,6 +12,12 @@
       ]
     },
     {
+      "collectionGroup": "qr_codes",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "tenant_applications",
       "fieldPath": "expireAt",
       "ttl": true,

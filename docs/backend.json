@@ -188,9 +188,28 @@
         "status": { "type": "string", "enum": ["active", "revoked"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "revokedAt": { "type": ["string", "null"], "format": "date-time" },
-        "scanCount": { "type": "number", "description": "A plain counter with no visitor data." }
+        "scanCount": { "type": "number", "description": "A plain counter with no visitor data." },
+        "lastScannedAt": { "type": ["string", "null"], "format": "date-time" },
+        "scanHour": { "type": "string", "description": "The hour (UTC, YYYY-MM-DDTHH) that scanHourCount counts, for the hourly cap." },
+        "scanHourCount": { "type": "number" },
+        "expireAt": { "type": "string", "format": "date-time", "description": "Set when a code is turned off; the TTL policy deletes it 400 days later." }
       },
       "required": ["ownerUid", "propertyId", "type", "status", "createdAt", "scanCount"]
+    },
+    "QrSlot": {
+      "title": "QR Code Slot",
+      "description": "Server-only. Which code is live for a property and type, and how many codes it was given today. Every change to a code runs in a transaction on this document.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "type": { "type": "string", "enum": ["apply", "report"] },
+        "token": { "type": ["string", "null"], "description": "The live code's token, or null once turned off." },
+        "changeDay": { "type": "string", "description": "Lusaka date (YYYY-MM-DD) that changesToday counts." },
+        "changesToday": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "propertyId", "type"]
     },
     "TenantApplication": {
       "title": "Tenant Application",
@@ -298,6 +317,10 @@
     "/qr_codes/{token}": {
       "schema": { "$ref": "#/entities/QrCode" },
       "description": "QR codes. Only the server writes them; owners read their own."
+    },
+    "/qr_slots/{uid}:{propertyId}:{type}": {
+      "schema": { "$ref": "#/entities/QrSlot" },
+      "description": "Server-only. One per property and code type."
     }
   }
 }

@@ -213,6 +213,9 @@ export type QrCode = {
   revokedAt: string | null;
   /** A plain counter: no IP, device or visitor data. */
   scanCount: number;
+  lastScannedAt?: string | null;
+  /** Set when a code is turned off; a TTL policy deletes the record QR_RECORD_RETENTION_DAYS later. */
+  expireAt?: unknown;
 };
 
 export type TenantApplicationStatus = 'new' | 'contacted' | 'approved' | 'declined';

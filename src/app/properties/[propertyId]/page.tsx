@@ -34,6 +34,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { EditUtilityBill } from '@/components/utilities/edit-utility-bill';
 import { AddUtilityBill } from '@/components/utilities/add-utility-bill';
 import { UnitManager } from '@/components/properties/unit-manager';
+import { QrCodesSection } from '@/components/properties/qr-codes-section';
 import { occupancyByUnit, propertyUnits, tenantInProperty } from '@/lib/units';
 
 const rentStatusStyles = {
@@ -189,6 +190,8 @@ function PropertyDetailPage({}) {
         </Card>
 
         <UnitManager property={property} tenants={tenants} />
+
+        <QrCodesSection property={property} />
 
         <Card>
             <CardHeader>

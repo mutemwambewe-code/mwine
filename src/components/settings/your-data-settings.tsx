@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { authHeaders } from '@/lib/auth-headers';
 import { formatDocDate } from '@/lib/documents/format';
 import { COMPANY } from '@/lib/legal/company';
+import { saveBlob } from '@/lib/download';
 import { requestAccountDeletion } from '@/app/actions/legal';
 
 /** Everything an account keeps under users/{uid}, for the download. */
@@ -85,12 +86,7 @@ export function YourDataSettings() {
       }
 
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `assetta-data-${new Date().toISOString().slice(0, 10)}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
+      saveBlob(blob, `assetta-data-${new Date().toISOString().slice(0, 10)}.json`);
     } catch {
       toast({ variant: 'destructive', title: 'Download failed', description: 'Check your connection and try again.' });
     } finally {

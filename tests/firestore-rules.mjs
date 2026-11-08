@@ -63,6 +63,7 @@ async function seed() {
     ['rate_limits/x', { count: int(1) }],
     ['qr_dedupe/x', { recordId: str('qr1') }],
     ['qr_tracking/x', { ownerUid: str('alice'), ticketId: str('qr1') }],
+    ['qr_slots/alice:p1:report', { ownerUid: str('alice'), token: str('aliceToken'), changesToday: int(1) }],
   ];
   for (const [path, fields] of writes) {
     const status = await call('PATCH', path, 'owner', fields);
@@ -108,6 +109,8 @@ const checks = [
   ['rate_limits is closed', () => call('GET', 'rate_limits/x', 'alice'), false],
   ['qr_dedupe is closed', () => call('GET', 'qr_dedupe/x', 'alice'), false],
   ['qr_tracking is closed', () => call('GET', 'qr_tracking/x', 'alice'), false],
+  ['qr_slots is closed, even to its owner', () => call('GET', 'qr_slots/alice:p1:report', 'alice'), false],
+  ['qr_slots cannot be written', () => update('qr_slots/alice:p1:report', 'alice', { changesToday: int(0) }), false],
 
   // QR codes
   ['owner can read their own QR code', () => call('GET', 'qr_codes/aliceToken', 'alice'), true],
@@ -119,6 +122,7 @@ const checks = [
   ['owner cannot create a code', () => call('PATCH', 'qr_codes/forged', 'alice', { ownerUid: str('alice'), status: str('active') }), false],
   ['owner cannot reactivate or change a code', () => update('qr_codes/aliceToken', 'alice', { status: str('active') }), false],
   ['owner cannot delete a code', () => call('DELETE', 'qr_codes/aliceToken', 'alice'), false],
+  ['owner cannot change a scan count', () => update('qr_codes/aliceToken', 'alice', { scanCount: int(9999) }), false],
 
   // Tenant applications
   ['a client cannot create an application', () => call('PATCH', 'users/alice/tenant_applications/forged', 'alice', { status: str('new') }), false],
