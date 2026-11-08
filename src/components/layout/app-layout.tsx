@@ -18,6 +18,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/settings': 'Settings',
   '/communication': 'Communication Center',
   '/automations': 'Automations',
+  '/requests': 'Requests',
   '/reports': 'Reports',
   '/utilities': 'Utility Management',
   '/tax': 'Rental Tax',

@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { navLinks, settingsLink } from './nav-links';
+import { RequestCountBadge } from '@/components/requests/request-count-badge';
 import { cn } from '@/lib/utils';
 import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -79,7 +80,7 @@ export function Header({ pageTitle }: HeaderProps) {
             </SheetHeader>
             <ScrollArea className="flex-1">
               <nav className="grid gap-2 p-4">
-                {navLinks.map(({ href, label, icon: Icon }, index) => {
+                {navLinks.map(({ href, label, icon: Icon, showsRequestCount }, index) => {
                   const isActive = pathname.startsWith(href);
                   return (
                     <React.Fragment key={href}>
@@ -95,6 +96,7 @@ export function Header({ pageTitle }: HeaderProps) {
                       >
                         <Icon className="h-5 w-5" />
                         {label}
+                        {showsRequestCount && <RequestCountBadge variant="pill" />}
                       </Link>
                     </React.Fragment>
                   );

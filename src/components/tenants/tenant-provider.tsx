@@ -12,7 +12,8 @@ import { useProperties } from '../properties/property-provider';
 
 type TenantContextType = {
   tenants: Tenant[];
-  addTenant: (tenant: Omit<Tenant, 'id' | 'avatarUrl' | 'rentStatus' | 'paymentHistorySummary' | 'paymentHistory' | 'nextDueDate'>) => void;
+  /** Resolves to the new tenant's ID once it is saved. */
+  addTenant: (tenant: Omit<Tenant, 'id' | 'avatarUrl' | 'rentStatus' | 'paymentHistorySummary' | 'paymentHistory' | 'nextDueDate'>) => Promise<string | undefined>;
   updateTenant: (tenant: Tenant) => void;
   deleteTenant: (tenantId: string) => void;
   logPayment: (tenantId: string, payment: Omit<Payment, 'id'>) => Promise<Payment | undefined>;
@@ -62,7 +63,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const addTenant = useCallback(async (tenantData: Omit<Tenant, 'id' | 'avatarUrl' | 'rentStatus' | 'paymentHistorySummary' | 'paymentHistory' | 'nextDueDate'>) => {
     if (!tenantsCollection) {
       console.error("Tenants collection not available. Cannot add tenant.");
-      return;
+      return undefined;
     }
     const newDocRef = doc(tenantsCollection);
     const property = properties.find(p => p.name === tenantData.property);
@@ -74,7 +75,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       avatarUrl: '',
       paymentHistorySummary: 'New tenant.',
       paymentHistory: [],
-      propertyId: property?.id,
+      // The ID the form chose wins: two properties can share a name.
+      propertyId: tenantData.propertyId || property?.id,
     };
     const { rentStatus, nextDueDate, balance } = calculateRentDetails(newTenant as Tenant);
     const tenantWithStatus: Tenant = {
@@ -84,6 +86,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       balance,
     }
     await setDoc(newDocRef, tenantWithStatus);
+    return newDocRef.id;
   }, [tenantsCollection, properties]);
 
   const updateTenant = useCallback(async (tenant: Tenant) => {
