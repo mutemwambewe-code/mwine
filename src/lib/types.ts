@@ -1,5 +1,7 @@
 
 
+import type { LeaseEndPlan } from './lease';
+
 export type Tenant = {
   id: string;
   name: string;
@@ -11,10 +13,15 @@ export type Tenant = {
   unitId?: string;
   phone: string;
   email: string | '';
-  rentStatus: 'Paid' | 'Pending' | 'Overdue' | 'Expired';
+  /** Worked out from the balance (src/lib/rent.ts). Older documents may still hold 'Expired', which nothing reads. */
+  rentStatus: 'Paid' | 'Pending' | 'Overdue';
   rentAmount: number;
   leaseStartDate: string;
   leaseEndDate: string;
+  /** Worked out on every read, never stored: the lease end date has passed. */
+  leaseEnded?: boolean;
+  /** The landlord's next step once the lease has ended (src/lib/lease.ts). */
+  leaseEndPlan?: LeaseEndPlan;
   paymentHistorySummary: string;
   paymentHistory: Payment[];
   nextDueDate?: string;

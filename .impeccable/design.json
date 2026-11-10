@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T16:25:32.221Z",
+  "title": "Design System: Assetta",
+  "extensions": {
+    "colorMeta": {
+      "navy-ink": {
+        "role": "primary",
+        "displayName": "Navy Ink",
+        "canonical": "#00144A",
+        "tonalRamp": [
+          "#000A26",
+          "#00144A",
+          "#1A2E66",
+          "#3A4C80",
+          "#66749F",
+          "#98A2C0",
+          "#C8CEE0",
+          "#EBEEF6"
+        ]
+      },
+      "signal-orange": {
+        "role": "secondary",
+        "displayName": "Signal Orange",
+        "canonical": "#F97420",
+        "tonalRamp": [
+          "#5C2606",
+          "#8F3C0B",
+          "#C75510",
+          "#F97420",
+          "#FB9556",
+          "#FCB589",
+          "#FDD4BA",
+          "#FEEFE5"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#FFFFFF"
+        ]
+      },
+      "cloud": {
+        "role": "neutral",
+        "displayName": "Cloud",
+        "canonical": "#F4F6FB",
+        "tonalRamp": [
+          "#F4F6FB"
+        ]
+      },
+      "slate-ink": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#353841",
+        "tonalRamp": [
+          "#1C1E23",
+          "#353841",
+          "#4A5470",
+          "#686F7D",
+          "#8C93A1",
+          "#B3B8C3",
+          "#DCE0EA",
+          "#F4F6FB"
+        ]
+      },
+      "muted-slate": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#4A5470"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#DCE0EA"
+      },
+      "paid-green": {
+        "role": "status",
+        "displayName": "Paid Green",
+        "canonical": "#16A249"
+      },
+      "pending-amber": {
+        "role": "status",
+        "displayName": "Pending Amber",
+        "canonical": "#FACD19"
+      },
+      "overdue-red": {
+        "role": "status",
+        "displayName": "Overdue Red",
+        "canonical": "#EF4444"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing hero headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings and page titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card, dialog and list titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and inputs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Badges, table headers, captions."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 10px 30px -12px rgba(0, 20, 74, 0.25)",
+        "purpose": "Menus, popovers, dialogs and toasts only."
+      },
+      {
+        "name": "showcase",
+        "value": "0 24px 60px -20px rgba(0, 20, 74, 0.28)",
+        "purpose": "The landing hero's product preview only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "150ms ease-out",
+        "purpose": "Colour and background changes on hover and focus."
+      },
+      {
+        "name": "reveal",
+        "value": "200ms ease-out",
+        "purpose": "Accordions and disclosure content."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action on an app screen.",
+      "html": "<button class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary { background: #00144A; color: #fff; font: 600 14px/1 'Plus Jakarta Sans', system-ui, sans-serif; height: 40px; padding: 0 16px; border: 0; border-radius: 6px; cursor: pointer; transition: background 150ms ease-out; } .ds-btn-primary:hover { background: #1A2E66; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #00144A; }"
+    },
+    {
+      "name": "Action Button",
+      "kind": "button",
+      "refersTo": "button-action",
+      "description": "The single most important action in a region.",
+      "html": "<button class=\"ds-btn-action\">Start your free trial</button>",
+      "css": ".ds-btn-action { background: #F97420; color: #00144A; font: 700 16px/1 'Plus Jakarta Sans', system-ui, sans-serif; height: 48px; padding: 0 24px; border: 0; border-radius: 8px; cursor: pointer; transition: background 150ms ease-out; } .ds-btn-action:hover { background: #FB9556; } .ds-btn-action:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #00144A; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions.",
+      "html": "<button class=\"ds-btn-outline\">Cancel</button>",
+      "css": ".ds-btn-outline { background: #fff; color: #00144A; font: 600 14px/1 'Plus Jakarta Sans', system-ui, sans-serif; height: 40px; padding: 0 16px; border: 1px solid #DCE0EA; border-radius: 6px; cursor: pointer; transition: background 150ms ease-out; } .ds-btn-outline:hover { background: #F4F6FB; } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #00144A; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Single-line field.",
+      "html": "<input class=\"ds-input\" placeholder=\"Tenant name\" />",
+      "css": ".ds-input { background: #fff; color: #353841; font: 400 16px/1.4 'Plus Jakarta Sans', system-ui, sans-serif; height: 40px; padding: 0 12px; border: 1px solid #DCE0EA; border-radius: 6px; width: 240px; transition: box-shadow 150ms ease-out; } .ds-input::placeholder { color: #4A5470; } .ds-input:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #00144A; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat container on the Cloud page.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-label\">Rent collected</p><p class=\"ds-card-figure\">K48,500</p></div>",
+      "css": ".ds-card { background: #fff; border: 1px solid #DCE0EA; border-radius: 8px; padding: 24px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; width: 220px; } .ds-card-label { margin: 0; color: #4A5470; font-size: 12px; font-weight: 600; } .ds-card-figure { margin: 4px 0 0; color: #00144A; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-paid",
+      "description": "Rent and delivery status.",
+      "html": "<span class=\"ds-badge ds-paid\">Paid</span> <span class=\"ds-badge ds-pending\">Pending</span> <span class=\"ds-badge ds-overdue\">Overdue</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; border-radius: 9999px; padding: 2px 10px; font: 600 12px/1.3 'Plus Jakarta Sans', system-ui, sans-serif; } .ds-paid { background: #16A249; color: #fff; } .ds-pending { background: #FACD19; color: #353841; } .ds-overdue { background: #EF4444; color: #fff; }"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "The app's icon rail.",
+      "html": "<nav class=\"ds-rail\"><a class=\"ds-rail-item ds-active\" href=\"#\" aria-label=\"Dashboard\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 10.5 12 3l9 7.5V21H3z\"/></svg></a><a class=\"ds-rail-item\" href=\"#\" aria-label=\"Tenants\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"9\" cy=\"8\" r=\"4\"/><path d=\"M2 21c0-4 3-6 7-6s7 2 7 6\"/></svg></a></nav>",
+      "css": ".ds-rail { display: flex; flex-direction: column; gap: 12px; padding: 12px; background: #F4F6FB; border-right: 1px solid #DCE0EA; width: 72px; } .ds-rail-item { position: relative; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; color: #4A5470; transition: background 150ms ease-out, color 150ms ease-out; } .ds-rail-item:hover { background: #fff; color: #00144A; } .ds-rail-item:focus-visible { outline: none; box-shadow: 0 0 0 2px #00144A; } .ds-active, .ds-active:hover { background: #00144A; color: #fff; } .ds-active::before { content: ''; position: absolute; left: -4px; top: 12px; width: 4px; height: 24px; border-radius: 0 4px 4px 0; background: #fff; }"
+    },
+    {
+      "name": "Status Row",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "A tenant with their live status and figure.",
+      "html": "<div class=\"ds-row\"><div><p class=\"ds-row-name\">Chanda M.</p><p class=\"ds-row-meta\">Kabulonga, Unit 4</p></div><div class=\"ds-row-end\"><span class=\"ds-row-figure\">K2,500</span><span class=\"ds-badge-o\">Overdue</span></div></div>",
+      "css": ".ds-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 320px; padding: 10px 12px; background: #fff; border: 1px solid #DCE0EA; border-radius: 8px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; } .ds-row-name { margin: 0; font-size: 14px; font-weight: 600; color: #00144A; } .ds-row-meta { margin: 0; font-size: 12px; color: #4A5470; } .ds-row-end { display: flex; align-items: center; gap: 8px; } .ds-row-figure { font-size: 14px; font-weight: 800; color: #EF4444; } .ds-badge-o { border-radius: 9999px; padding: 2px 8px; font-size: 11px; font-weight: 600; background: #EF4444; color: #fff; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Control Room",
+    "overview": "Assetta is where an owner sees the true state of every property at a glance and acts in one move. The interface behaves like a well-run control room: live figures, status always visible, nothing decorative standing between the owner and what needs doing. Calm at rest, decisive when something needs attention.\n\nDensity is moderate and purposeful. Screens lead with the numbers and states that matter (rent collected, who owes, what goes out next), then the detail beneath. Brand lives in precision: navy ink for structure and authority, one signal orange for the action that matters, and status colours that mean exactly one thing each.\n\nSurfaces are flat, drawn with crisp hairlines and tonal backgrounds. Depth is reserved for things that float above the page.",
+    "keyCharacteristics": [
+      "One navy, one orange, three status colours, and a quiet neutral ramp.",
+      "Plus Jakarta Sans throughout, extra-bold and tight for figures and headings.",
+      "Flat surfaces with 1px hairlines; shadows only on floating layers.",
+      "Firm, precise corners: small radii on controls, slightly larger on containers.",
+      "Status first: Paid, Pending and Overdue are always visible beside the thing they describe."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Signal Orange marks one action per screen region. If two things are orange, neither is.",
+        "section": "colors"
+      },
+      {
+        "name": "The Status Means Status Rule",
+        "body": "Green, amber and red appear only for rent, delivery and error states, never as decoration or chart colour for unrelated series.",
+        "section": "colors"
+      },
+      {
+        "name": "The Figures Lead Rule",
+        "body": "Money and counts are set larger and bolder than their labels: the number first, the label beneath or beside it in Muted Slate.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-At-Rest Rule",
+        "body": "A card, panel or list never carries a shadow just to look lifted. If something needs to stand out, give it a border, a tone or a status, not a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use Navy Ink (#00144A) for every primary button, active nav item, focus ring and heading.",
+      "Do keep Signal Orange (#F97420) to one action per screen region, with Navy Ink text on it.",
+      "Do show rent status beside every tenant and figure it describes.",
+      "Do separate layers with Paper on Cloud and 1px Hairline borders.",
+      "Do set money and counts in bold, larger than their labels."
+    ],
+    "donts": [
+      "Don't bring back the old app blue (#1B4F98), off-palette Tailwind blues, or PT Sans. Use `primary` and `font-body`.",
+      "Don't use the `accent` token as a brand colour. It is the quiet navy tint for hover and focus; use `brand-orange` for Signal Orange.",
+      "Don't put shadows on cards or panels at rest (current drift: `shadow-lg` and `shadow-xl` on settings cards and the active rail tile, and the `glass-card` blur look).",
+      "Don't use green, amber or red for anything but status.",
+      "Don't put white text on Signal Orange."
+    ]
+  }
+}

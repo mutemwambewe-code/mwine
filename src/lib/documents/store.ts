@@ -6,6 +6,7 @@ import { getAdminAuth } from '@/lib/firebase-admin';
 import { appUrl } from '@/lib/email/layout';
 import type { InvoiceDocument, MessageDocument } from '@/lib/pdf/documents';
 import { sanitizeRentPaymentDetails, type RentPaymentDetails } from '@/lib/rent-payment-details';
+import { LANDLORD_CONTACTS, resolveLandlordContact, type LandlordContact } from '@/lib/landlord-contact';
 
 /**
  * A copy of each document Assetta emails to a tenant, so the tenant can download
@@ -73,6 +74,8 @@ export type LandlordIdentity = {
   /** The landlord's verified email, so tenant replies reach them. */
   replyTo?: string;
   payment: RentPaymentDetails;
+  /** How tenants reach them, shown on every tenant email and PDF. */
+  contact: LandlordContact;
 };
 
 function cleanName(value: unknown): string {
@@ -86,7 +89,13 @@ function cleanName(value: unknown): string {
  * reserved usage.
  */
 export async function getLandlordIdentity(db: Firestore, uid: string): Promise<LandlordIdentity> {
-  const [profile, account] = await Promise.all([
+  const [saved, profile, account] = await Promise.all([
+    db
+      .collection(LANDLORD_CONTACTS)
+      .doc(uid)
+      .get()
+      .then((snapshot) => snapshot.data() ?? null)
+      .catch(() => null),
     db
       .collection('users')
       .doc(uid)
@@ -102,5 +111,6 @@ export async function getLandlordIdentity(db: Firestore, uid: string): Promise<L
   ]);
   const name = cleanName(profile.name) || cleanName(account?.displayName) || 'Your landlord';
   const replyTo = account?.emailVerified && account.email ? account.email : undefined;
-  return { name, replyTo, payment: sanitizeRentPaymentDetails(profile.rent_payment_details) };
+  const contact = resolveLandlordContact(saved, { name, phone: typeof profile.phone === 'string' ? profile.phone : null, email: replyTo });
+  return { name: contact.name, replyTo, payment: sanitizeRentPaymentDetails(profile.rent_payment_details), contact };
 }

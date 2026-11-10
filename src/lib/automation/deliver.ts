@@ -11,6 +11,7 @@ import { sendEmail } from '@/lib/resend';
 import { sendSmsMessage } from '@/lib/sms';
 import type { MessageLog } from '@/lib/types';
 import { reserveUsage } from '@/lib/usage';
+import { landlordContactHtml, type LandlordContact } from '@/lib/landlord-contact';
 import { EMAIL_SUBJECTS, type AutomationKind } from './settings';
 
 /** Maps a provider's SMS id to the log it belongs to, so delivery reports can find it. */
@@ -61,16 +62,16 @@ export async function findSmsLookup(db: Firestore, providerId: string): Promise<
 export function tenantMessageEmailHtml(
     text: string,
     heading: string,
-    options: { senderName?: string; property?: string; pdfUrl?: string; canReply?: boolean } = {}
+    options: { senderName?: string; property?: string; pdfUrl?: string; canReply?: boolean; contact?: LandlordContact } = {}
 ): string {
-    const { senderName, property, pdfUrl, canReply } = options;
+    const { senderName, property, pdfUrl, canReply, contact } = options;
     const from = senderName ? escapeHtml(senderName) : 'your property manager';
     return renderEmail({
         preheader: text.slice(0, 120),
         eyebrow: senderName ? `From ${senderName}` : undefined,
         heading,
         subheading: property,
-        bodyHtml: `${emailParagraphs(text)}${pdfUrl ? '<p style="margin:12px 0 6px 0;">Keep a copy of this message for your records:</p>' : ''}`,
+        bodyHtml: `${emailParagraphs(text)}${landlordContactHtml(contact)}${pdfUrl ? '<p style="margin:12px 0 6px 0;">Keep a copy of this message for your records:</p>' : ''}`,
         action: pdfUrl ? { label: 'Download PDF copy', href: pdfUrl } : undefined,
         footerHtml: `${canReply ? `Reply to this email to reach ${from}.` : `Sent by ${from} using Assetta.`}<br><br>${tenantRightsFooterHtml(senderName ?? '')}`,
     });
@@ -173,6 +174,7 @@ export async function deliverToTenant(options: {
                             property: tenant.property,
                             senderName: identity.name,
                             sentAt: new Date().toISOString(),
+                            contact: identity.contact,
                         },
                     },
                 },
@@ -186,6 +188,7 @@ export async function deliverToTenant(options: {
                     property: tenant.property,
                     pdfUrl: saved ? documentUrl(token) : undefined,
                     canReply: Boolean(replyTo),
+                    contact: identity.contact,
                 }),
                 ...(replyTo ? { replyTo } : {}),
             });

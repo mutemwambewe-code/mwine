@@ -1,19 +1,20 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { QR_LIMITS } from '@/lib/qr/shared';
 import { TurnstileWidget } from './turnstile';
 import { PUBLIC_COPY } from './copy';
 import {
-  ConsentChecks, Field, FormAlert, Honeypot, INPUT, PhoneField, SubmitButton, UnavailableNotice, errorProps, randomKey, tokenFromPath,
-  type FieldErrors,
+  ConsentChecks, Field, FormAlert, Honeypot, INPUT, PhoneField, SubmitButton, SuccessHeading, UnavailableNotice, errorProps, randomKey,
+  tokenFromPath, useDraft, useFocusFirstInvalid, type FieldErrors,
 } from './form-parts';
 
 /**
  * The application form on an Apply QR page. Plain inputs keep it light on
  * cheap phones. If sending fails, everything typed stays, and a retry reuses
- * the same key so the application is never saved twice.
+ * the same key so the application is never saved twice. A copy of the answers
+ * is kept in this tab until it is sent, so a reload loses nothing.
  */
 type Props = {
   waitingList: boolean;
@@ -44,7 +45,7 @@ const EMPTY: Fields = {
   email: '',
   desiredUnit: '',
   moveInDate: '',
-  occupants: '1',
+  occupants: '',
   message: '',
   consent: false,
   adult: false,
@@ -52,6 +53,8 @@ const EMPTY: Fields = {
 };
 
 const copy = PUBLIC_COPY.applyForm;
+/** Kept in the tab's draft. Never the ticks or the hidden bot field. */
+const DRAFT_FIELDS = ['name', 'country', 'phone', 'email', 'desiredUnit', 'moveInDate', 'occupants', 'message'] as const;
 function todayLocal(): string {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -65,7 +68,12 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
   const [turnstileToken, setTurnstileToken] = useState('');
   const [resetSignal, setResetSignal] = useState(0);
   const [reference, setReference] = useState<string | null>(null);
-  const idempotencyKey = useMemo(randomKey, []);
+  const [idempotencyKey, setIdempotencyKey] = useState(randomKey);
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+  const clearDraft = useDraft('apply', fields, DRAFT_FIELDS, idempotencyKey, (saved, key) => {
+    setFields((current) => ({ ...current, ...saved }));
+    if (key) setIdempotencyKey(key);
+  });
   const controller = controllerName || copy.fallbackController;
 
   if (check === 'unavailable') {
@@ -76,7 +84,7 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
     return (
       <section className="rounded-2xl border bg-card p-6 shadow-sm" aria-live="polite">
         <CheckCircle2 className="h-10 w-10 text-green-600" aria-hidden />
-        <h2 className="mt-3 text-xl font-bold text-brand-navy">{copy.success.title}</h2>
+        <SuccessHeading className="mt-3">{copy.success.title}</SuccessHeading>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {waitingList ? copy.success.waitingListBody(controller) : copy.success.body(controller)}
         </p>
@@ -106,6 +114,7 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
       });
       const result = await response.json().catch(() => ({ ok: false, error: 'failed' }));
       if (result.ok) {
+        clearDraft();
         setReference(String(result.reference));
         return;
       }
@@ -114,7 +123,10 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
         window.location.reload();
         return;
       }
-      if (result.error === 'invalid') setErrors(result.fields ?? {});
+      if (result.error === 'invalid') {
+        setErrors(result.fields ?? {});
+        focusFirstInvalid();
+      }
       setFormError(copy.errors[result.error as keyof typeof copy.errors] ?? copy.errors.failed);
     } catch {
       setFormError(copy.errors.failed);
@@ -127,7 +139,7 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
   const waitingForCheck = check === 'on' && !turnstileToken;
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm">
+    <form ref={formRef} onSubmit={submit} noValidate className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm">
       <Field id="name" label={copy.name} error={errors.name}>
         <input id="name" className={INPUT} autoComplete="name" maxLength={QR_LIMITS.name} required value={fields.name}
           onChange={(e) => set('name', e.target.value)} {...errorProps(errors, 'name')} />

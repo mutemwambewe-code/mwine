@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,12 +13,20 @@ import { authHeaders } from '@/lib/auth-headers';
 import { TRIAL_DAYS } from '@/lib/pricing';
 import { sendVerificationEmail } from '@/lib/verification-email';
 
+const POLL_INTERVAL_MS = 4000;
+/** Stop checking after this long; the button still works. */
+const POLL_LIMIT_MS = 20 * 60 * 1000;
+
 export default function VerifyEmailPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
   const [isChecking, setIsChecking] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const inFlight = useRef(false);
+  /** Set once the email is verified, so no later check starts the trial again. */
+  const finished = useRef(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) router.replace('/login');
@@ -30,10 +38,32 @@ export default function VerifyEmailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid, isUserLoading]);
 
-  async function startTrial({ quiet = false } = {}) {
-    if (!user) return;
+  // Most people open the link in another tab or on their phone. Check quietly
+  // every few seconds, and whenever this tab comes back into view, so the page
+  // moves on by itself once the email is verified.
+  useEffect(() => {
+    if (!user || isUserLoading) return;
+    const startedAt = Date.now();
+    const check = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - startedAt > POLL_LIMIT_MS) return;
+      void startTrial({ quiet: true });
+    };
+    const timer = window.setInterval(check, POLL_INTERVAL_MS);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, isUserLoading]);
 
-    setIsChecking(true);
+  async function startTrial({ quiet = false } = {}) {
+    if (!user || inFlight.current || finished.current) return;
+    inFlight.current = true;
+
+    if (!quiet) setIsChecking(true);
     try {
       await user.reload();
 
@@ -47,14 +77,20 @@ export default function VerifyEmailPage() {
         return;
       }
 
+      finished.current = true;
+      setVerified(true);
       const response = await fetch('/api/subscription/trial', { method: 'POST', headers: await authHeaders(user) });
       // 409 means the account already had its trial or has paid. The app layout
       // sends anyone without access on to /billing.
-      router.push(response.ok || response.status === 409 ? '/dashboard' : '/billing');
+      router.replace(response.ok || response.status === 409 ? '/dashboard' : '/billing');
     } catch (error) {
       console.error('[VerifyEmail] Could not start trial:', error);
-      toast({ variant: 'destructive', title: 'Something went wrong', description: 'Please try again.' });
+      // Let the next check, or the button, try again.
+      finished.current = false;
+      setVerified(false);
+      if (!quiet) toast({ variant: 'destructive', title: 'Something went wrong', description: 'Please try again.' });
     } finally {
+      inFlight.current = false;
       setIsChecking(false);
     }
   }
@@ -83,9 +119,11 @@ export default function VerifyEmailPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <MailCheck className="mb-2 h-8 w-8 text-primary" aria-hidden />
-          <CardTitle className="text-2xl">Verify your email</CardTitle>
-          <CardDescription>
-            We sent a link to {user?.email ?? 'your inbox'}. Open it, then come back to start your {TRIAL_DAYS}-day free trial.
+          <CardTitle className="text-2xl">{verified ? 'Email verified' : 'Verify your email'}</CardTitle>
+          <CardDescription aria-live="polite">
+            {verified
+              ? 'Setting up your account and opening your dashboard…'
+              : `We sent a link to ${user?.email ?? 'your inbox'}. Open it on any device. This page moves on by itself once you have, and your ${TRIAL_DAYS}-day free trial begins.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

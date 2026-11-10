@@ -35,14 +35,8 @@ import { EditUtilityBill } from '@/components/utilities/edit-utility-bill';
 import { AddUtilityBill } from '@/components/utilities/add-utility-bill';
 import { UnitManager } from '@/components/properties/unit-manager';
 import { QrCodesSection } from '@/components/properties/qr-codes-section';
+import { TenantStatus } from '@/components/tenants/tenant-status';
 import { occupancyByUnit, propertyUnits, tenantInProperty } from '@/lib/units';
-
-const rentStatusStyles = {
-  Paid: 'success',
-  Pending: 'warning',
-  Overdue: 'destructive',
-  Expired: 'destructive',
-} as const;
 
 const utilityStatusStyles = {
   Paid: 'success',
@@ -234,9 +228,7 @@ function PropertyDetailPage({}) {
                             </TableCell>
                             <TableCell className="hidden sm:table-cell">{tenant.unit}</TableCell>
                             <TableCell>
-                                <Badge variant={rentStatusStyles[tenant.rentStatus]} className="text-xs">
-                                    {tenant.rentStatus}
-                                </Badge>
+                                <TenantStatus tenant={tenant} />
                             </TableCell>
                             <TableCell className="hidden md:table-cell">{tenant.phone}</TableCell>
                             <TableCell className='text-right'>ZMW {tenant.rentAmount.toLocaleString()}</TableCell>

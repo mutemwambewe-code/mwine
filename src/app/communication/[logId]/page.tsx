@@ -110,7 +110,7 @@ function MessageLogDetailPage({ title }: { title?: string }) {
                 </div>
                  <div className="flex items-center gap-3">
                      {log.status === 'Success' || log.status === 'Received' ? (
-                        <CheckCircle className="h-4 w-4 text-accent" />
+                        <CheckCircle className="h-4 w-4 text-success" />
                      ) : (
                         <XCircle className="h-4 w-4 text-destructive" />
                      )}

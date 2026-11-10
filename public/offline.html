@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>You are offline · Assetta</title>
+<style>
+  :root { --navy: #00144A; --orange: #F97420; --ink: #0F172A; --muted: #64748B; --bg: #F5F7FA; --card: #FFFFFF; --line: #E2E8F0; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #E2E8F0; --muted: #94A3B8; --bg: #0B1220; --card: #111A2E; --line: #1E293B; --navy: #C7D2FE; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 32px 24px; text-align: center; }
+  .mark { width: 48px; height: 48px; border-radius: 14px; margin: 0 auto 16px; display: block; }
+  .bar { width: 40px; height: 3px; background: var(--orange); border-radius: 2px; margin: 0 auto 18px; }
+  h1 { font-size: 22px; margin: 0 0 8px; color: var(--navy); }
+  p { margin: 0 0 20px; line-height: 1.55; color: var(--muted); }
+  button { appearance: none; border: 0; border-radius: 12px; background: var(--orange); color: #00144A; font-weight: 700; font-size: 15px; padding: 12px 20px; width: 100%; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <img class="mark" src="/icons/icon-192x192.png" alt="Assetta">
+  <div class="bar"></div>
+  <h1>You are offline</h1>
+  <p>This page has not been opened on this device yet, so it is not saved for offline use. Pages you have already opened, and your recent records, still work without a signal.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+</main>
+<script>window.addEventListener('online', function () { location.reload(); });</script>
+</body>
+</html>

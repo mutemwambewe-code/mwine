@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
-import { Check, Copy, FileDown, ImageDown, Loader2, Lock, MoreHorizontal, Power, QrCode, RefreshCw } from 'lucide-react';
+import { Check, Copy, FileDown, ImageDown, Link2, Loader2, Lock, MoreHorizontal, Power, QrCode, RefreshCw, Share2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +16,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -33,7 +40,7 @@ import type { ManagerQrCode, ManagerQrCodes } from '@/lib/qr/codes';
 import type { Property, QrCodeType } from '@/lib/types';
 
 type Change = 'create' | 'replace' | 'turn-off';
-type Busy = { type: QrCodeType; task: Change | 'poster' | 'png' | 'svg' } | null;
+type Busy = { type: QrCodeType; task: Change | 'poster' | 'png' | 'svg' | 'share' } | null;
 
 const CHANGES = { create: createQrCode, replace: replaceQrCode, 'turn-off': turnOffCode } as const;
 
@@ -45,10 +52,12 @@ const CHANGE_TOASTS: Record<Change, { title: string; description: string }> = {
 
 const CHIP_STYLES: Record<QrCodeType, string> = {
   apply: 'bg-primary text-primary-foreground',
-  report: 'bg-accent text-accent-foreground',
+  report: 'bg-brand-orange text-brand-navy',
 };
 
-async function downloadPng(code: ManagerQrCode, propertyName: string) {
+type QrFormat = 'poster' | 'png' | 'svg';
+
+async function pngBlob(code: ManagerQrCode): Promise<Blob> {
   const matrix = qrMatrix(code.url);
   const px = pngModulePixels(matrix);
   const canvas = document.createElement('canvas');
@@ -61,19 +70,63 @@ async function downloadPng(code: ManagerQrCode, propertyName: string) {
   for (const run of darkRuns(matrix)) context.fillRect(run.x * px, run.y * px, run.length * px, px);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('PNG failed');
-  saveBlob(blob, qrFileName(code.type, propertyName, 'png'));
+  return blob;
 }
 
-function downloadSvg(code: ManagerQrCode, propertyName: string) {
-  const svg = qrSvg(qrMatrix(code.url), `${QR_TYPE_COPY[code.type].posterTitle}: ${propertyName}`);
-  saveBlob(new Blob([svg], { type: 'image/svg+xml' }), qrFileName(code.type, propertyName, 'svg'));
-}
-
-async function downloadPoster(code: ManagerQrCode, property: Property) {
+/** The code as a poster, PNG or SVG file, named for the property. */
+async function qrFile(code: ManagerQrCode, property: Property, format: QrFormat): Promise<File> {
+  const name = qrFileName(code.type, property.name, format);
+  if (format === 'png') return new File([await pngBlob(code)], name, { type: 'image/png' });
+  if (format === 'svg') {
+    const svg = qrSvg(qrMatrix(code.url), `${QR_TYPE_COPY[code.type].posterTitle}: ${property.name}`);
+    return new File([svg], name, { type: 'image/svg+xml' });
+  }
   // jsPDF loads only when a poster is asked for.
   const { buildQrPosterPdf } = await import('@/lib/qr/poster');
   const doc = buildQrPosterPdf({ type: code.type, url: code.url, propertyName: property.name, propertyLocation: property.location });
-  saveBlob(doc.output('blob'), qrFileName(code.type, property.name, 'poster'));
+  return new File([doc.output('blob')], name, { type: 'application/pdf' });
+}
+
+/** What goes with a shared code: the action, the place, and the link to type in. */
+function shareText(code: ManagerQrCode, property: Property): string {
+  return `${QR_TYPE_COPY[code.type].posterTitle} at ${property.name}. Or open ${code.url}`;
+}
+
+export type ShareOutcome = 'shared' | 'cancelled' | 'downloaded-and-copied' | 'downloaded';
+
+/**
+ * Opens the device's share sheet with the file (phones, and most desktop
+ * browsers). Where files cannot be shared, saves the file and shares or copies
+ * the link instead, so there is always something to send.
+ */
+async function shareQr(code: ManagerQrCode, property: Property, format: QrFormat | 'link'): Promise<ShareOutcome> {
+  const title = `${QR_TYPE_COPY[code.type].posterTitle}: ${property.name}`;
+  const text = shareText(code, property);
+  try {
+    if (format === 'link') {
+      if (navigator.share) {
+        await navigator.share({ title, text: `${QR_TYPE_COPY[code.type].posterTitle} at ${property.name}`, url: code.url });
+        return 'shared';
+      }
+      await navigator.clipboard.writeText(code.url);
+      return 'downloaded-and-copied';
+    }
+    const file = await qrFile(code, property, format);
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title, text });
+      return 'shared';
+    }
+    saveBlob(file, file.name);
+    try {
+      await navigator.clipboard.writeText(code.url);
+      return 'downloaded-and-copied';
+    } catch {
+      return 'downloaded';
+    }
+  } catch (error) {
+    if ((error as { name?: string })?.name === 'AbortError') return 'cancelled';
+    throw error;
+  }
 }
 
 /** The property's Apply and Report codes, with downloads, replace and turn off. */
@@ -123,11 +176,27 @@ export function QrCodesSection({ property }: { property: Property }) {
     if (busy) return;
     setBusy({ type: code.type, task });
     try {
-      if (task === 'poster') await downloadPoster(code, property);
-      else if (task === 'png') await downloadPng(code, property.name);
-      else downloadSvg(code, property.name);
+      const file = await qrFile(code, property, task);
+      saveBlob(file, file.name);
     } catch {
       toast({ variant: 'destructive', title: 'Download failed', description: 'Please try again.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const share = async (code: ManagerQrCode, format: QrFormat | 'link') => {
+    if (busy) return;
+    setBusy({ type: code.type, task: 'share' });
+    try {
+      const outcome = await shareQr(code, property, format);
+      if (outcome === 'downloaded-and-copied') {
+        toast({ title: format === 'link' ? 'Link copied' : 'Saved, and link copied', description: 'Paste it into WhatsApp, an email or a message.' });
+      } else if (outcome === 'downloaded') {
+        toast({ title: 'Saved to your device', description: 'Attach the file to a message to share it.' });
+      }
+    } catch {
+      toast({ variant: 'destructive', title: 'Could not share', description: 'Download the file and attach it instead.' });
     } finally {
       setBusy(null);
     }
@@ -191,6 +260,7 @@ export function QrCodesSection({ property }: { property: Property }) {
                   busy={busy}
                   onChange={(task) => void change(type, task)}
                   onDownload={(code, task) => void download(code, task)}
+                  onShare={(code, format) => void share(code, format)}
                 />
               ))}
             </div>
@@ -234,9 +304,10 @@ export type QrCodeCardProps = {
   busy: Busy;
   onChange: (task: Change) => void;
   onDownload: (code: ManagerQrCode, task: 'poster' | 'png' | 'svg') => void;
+  onShare?: (code: ManagerQrCode, format: QrFormat | 'link') => void;
 };
 
-export function QrCodeCard({ type, code, property, canIssue, busy, onChange, onDownload }: QrCodeCardProps) {
+export function QrCodeCard({ type, code, property, canIssue, busy, onChange, onDownload, onShare }: QrCodeCardProps) {
   const copy = QR_TYPE_COPY[type];
   const [confirm, setConfirm] = useState<'replace' | 'turn-off' | null>(null);
   const [copied, setCopied] = useState(false);
@@ -340,6 +411,36 @@ export function QrCodeCard({ type, code, property, canIssue, busy, onChange, onD
               SVG
             </Button>
           </div>
+          {onShare && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="secondary" className="w-full" disabled={anyBusy}>
+                  {working('share') ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Share2 className="mr-2 h-4 w-4" />}
+                  Share
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="center" className="w-56">
+                <DropdownMenuLabel>Share as</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => onShare(code, 'poster')}>
+                  <FileDown className="mr-2 h-4 w-4" />
+                  Poster (PDF), ready to print
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onShare(code, 'png')}>
+                  <ImageDown className="mr-2 h-4 w-4" />
+                  Image (PNG), for WhatsApp
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onShare(code, 'svg')}>
+                  <ImageDown className="mr-2 h-4 w-4" />
+                  Vector (SVG), for a designer
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => onShare(code, 'link')}>
+                  <Link2 className="mr-2 h-4 w-4" />
+                  Link only
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {needsUnits && (
             <p className="text-xs text-muted-foreground">Set up units above, so residents can pick theirs when they report a problem.</p>
           )}

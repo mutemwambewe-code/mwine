@@ -3,10 +3,10 @@
 import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Header } from './header';
-import { Loader2 } from 'lucide-react';
+import { BrandedLoader } from './branded-loader';
 import { useUser } from '@/firebase';
 import { useSubscription } from '@/hooks/use-subscription';
-import { IntroTutorial } from '../tutorial/intro-tutorial';
+import { Tour } from '../tutorial/tour';
 import { LegalConsentPrompt } from '@/components/legal/legal-consent-prompt';
 import { Sidebar } from './sidebar';
 
@@ -58,11 +58,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   if ((isUserLoading || isSubscriptionLoading) && !isAuthPage) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <BrandedLoader />;
   }
 
   if (isAuthPage) {
@@ -83,7 +79,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {children}
           </div>
         </main>
-        <IntroTutorial />
+        <Tour />
         <LegalConsentPrompt />
       </div>
     </div>

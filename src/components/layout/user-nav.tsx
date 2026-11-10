@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { Settings, CreditCard, Sun, Moon, LogOut, User } from 'lucide-react';
 import { useTheme } from '@/components/providers/app-providers';
 import { Button } from '@/components/ui/button';
@@ -14,8 +13,8 @@ import {
     DropdownMenuTrigger,
     DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
-import { useAuth, useUser } from '@/firebase';
-import { signOut } from 'firebase/auth';
+import { useAuth, useFirestore, useUser } from '@/firebase';
+import { signOutAndClear } from '@/firebase/sign-out';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import React from 'react';
 
@@ -23,11 +22,10 @@ export function UserNav() {
     const { theme, setTheme } = useTheme();
     const { user } = useUser();
     const auth = useAuth();
-    const router = useRouter();
+    const firestore = useFirestore();
 
     const handleLogout = async () => {
-        await signOut(auth);
-        router.push('/login');
+        await signOutAndClear(auth, firestore);
     };
 
     return (

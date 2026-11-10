@@ -6,12 +6,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { LencoPayment } from '@/components/billing/LencoPayment';
 import { PlanConfigurator, readStoredPlan } from '@/components/billing/plan-configurator';
 import { authHeaders } from '@/lib/auth-headers';
-import { DEFAULT_PLAN, formatNumber, parsePlan, recommendedSms, type PlanSelection } from '@/lib/pricing';
+import { DEFAULT_PLAN, MAX_UNITS, formatNumber, parsePlan, recommendedSms, type PlanSelection } from '@/lib/pricing';
 import type { UserProfile } from '@/lib/types';
 import type { BillingSummary } from '@/lib/usage';
 
-/** Starts from the plan on file or the one chosen on the landing page. */
-function startingPlan(summary: BillingSummary, units: number): PlanSelection {
+/**
+ * Starts from the plan on file or the one chosen on the landing page, covering
+ * at least the units in the account, the units already paid for, and any units
+ * asked for in the link (?units=, from the "add more units" prompt).
+ */
+function startingPlan(summary: BillingSummary, actualUnits: number): PlanSelection {
+  const asked = Number.parseInt(new URLSearchParams(window.location.search).get('units') ?? '', 10);
+  const units = Math.min(MAX_UNITS, Math.max(actualUnits, summary.plan?.units ?? 0, Number.isNaN(asked) ? 0 : asked));
   const saved = summary.plan ?? parsePlan(readStoredPlan());
   return saved ? { ...saved, units } : { ...DEFAULT_PLAN, units, sms: recommendedSms(units) };
 }
@@ -76,9 +82,9 @@ export function PlanChooser({ userProfile }: { userProfile: UserProfile }) {
       <div>
         <h2 className="text-xl font-bold">Build Your Plan</h2>
         <p className="mb-4 text-sm text-muted-foreground">
-          Your plan is priced on the units in your account when you pay.
+          Your plan covers the units in your account, plus any you are about to add.
         </p>
-        <PlanConfigurator initialPlan={startingPlan(summary, billableUnits)} lockedUnits={billableUnits}>
+        <PlanConfigurator initialPlan={startingPlan(summary, billableUnits)} minUnits={billableUnits}>
           {(plan, quote) => (
             <>
               <LencoPayment
@@ -88,7 +94,6 @@ export function PlanChooser({ userProfile }: { userProfile: UserProfile }) {
                 firstName={userProfile.name?.split(' ')[0] || ''}
                 lastName={userProfile.name?.split(' ').slice(1).join(' ') || ''}
                 email={userProfile.email || undefined}
-                phone={userProfile.phone || undefined}
                 autoOpen={false}
                 className="w-full bg-brand-orange font-bold text-brand-navy hover:bg-[#FF8A3D]"
                 onClose={() => setAttempt((current) => current + 1)}

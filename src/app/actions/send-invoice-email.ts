@@ -110,6 +110,7 @@ async function prepareEmails(
       tenantEmail: entry.tenantEmail.trim(),
       landlordName: identity.name,
       payment: identity.payment,
+      contact: identity.contact,
     };
     const record: StoredDocument = { uid, kind: 'invoice', createdAt, data };
     return { token: newDocumentToken(), record, data };

@@ -450,7 +450,7 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
                         <FormItem>
                         <FormLabel>Rent Amount (ZMW)</FormLabel>
                         <FormControl>
-                            <Input type="number" {...field} />
+                            <Input type="number" inputMode="decimal" placeholder="0.00" {...field} value={field.value || ''} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>

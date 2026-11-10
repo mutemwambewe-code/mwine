@@ -3,6 +3,7 @@ import { EMAIL_COLORS, emailParagraphs, renderEmail } from '@/lib/email/layout';
 import { formatDocDate, formatMoney } from '@/lib/documents/format';
 import { tenantRightsFooterHtml } from '@/lib/legal/notices';
 import type { InvoiceDocument } from '@/lib/pdf/documents';
+import { landlordContactHtml } from '@/lib/landlord-contact';
 import { hasRentPaymentDetails, invoiceNumber, rentPaymentBlocks } from '@/lib/rent-payment-details';
 
 const c = EMAIL_COLORS;
@@ -84,6 +85,7 @@ export function invoiceEmailHtml(input: InvoiceDocument & { pdfUrl?: string; can
 ${paymentSection(input, number)}
 
 ${invoice.notes ? `<h2 style="margin:26px 0 8px 0;font-size:16px;color:${c.navy};">Notes</h2>${emailParagraphs(invoice.notes)}` : ''}
+${landlordContactHtml(input.contact)}
 ${pdfUrl ? `<p style="margin:26px 0 6px 0;">Keep a copy of this invoice for your records:</p>` : ''}`;
 
   return renderEmail({

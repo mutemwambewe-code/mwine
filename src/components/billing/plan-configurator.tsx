@@ -40,12 +40,16 @@ export function readStoredPlan(): unknown {
 
 type PlanConfiguratorProps = {
   initialPlan?: PlanSelection;
-  /** The real unit count on /billing. Leave unset for an estimate on the landing page. */
-  lockedUnits?: number;
+  /**
+   * On /billing, the units already in the account: the plan can cover more (for
+   * units about to be added) but never fewer. Leave unset for an estimate on the
+   * landing page.
+   */
+  minUnits?: number;
   children: (plan: PlanSelection, quote: PlanQuote) => ReactNode;
 };
 
-export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, lockedUnits, children }: PlanConfiguratorProps) {
+export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, minUnits, children }: PlanConfiguratorProps) {
   const [plan, setPlan] = useState<PlanSelection>(initialPlan);
   const [unitsText, setUnitsText] = useState(String(initialPlan.units));
   const [smsChosen, setSmsChosen] = useState(initialPlan !== DEFAULT_PLAN);
@@ -54,7 +58,7 @@ export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, lockedUnits, chil
   const suggestedSms = recommendedSms(plan.units);
 
   function setUnits(units: number) {
-    const clamped = Math.min(MAX_UNITS, Math.max(1, units));
+    const clamped = Math.min(MAX_UNITS, Math.max(minUnits ?? 1, units));
     setPlan((current) => ({
       ...current,
       units: clamped,
@@ -96,7 +100,7 @@ export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, lockedUnits, chil
           })}
         </div>
 
-        {lockedUnits === undefined ? (
+        {minUnits === undefined ? (
           <div>
             <div className="flex items-center justify-between gap-4">
               <label htmlFor="plan-units" className="font-semibold">
@@ -136,12 +140,48 @@ export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, lockedUnits, chil
             </p>
           </div>
         ) : (
-          <p>
-            <span className="font-semibold">
-              {formatNumber(lockedUnits)} {lockedUnits === 1 ? 'unit' : 'units'} in your account.
-            </span>{' '}
-            <span className="text-muted-foreground">Vacant units count.</span>
-          </p>
+          <div>
+            <div className="flex items-center justify-between gap-4">
+              <label htmlFor="plan-units" className="font-semibold">
+                Units on your plan
+              </label>
+              <div className="flex items-center gap-1">
+                <button type="button" aria-label="One fewer unit" disabled={plan.units <= minUnits}
+                  onClick={() => setUnitsText(String(setUnits(plan.units - 1)))}
+                  className="h-10 w-10 rounded-lg border border-input text-lg font-semibold disabled:opacity-40">
+                  −
+                </button>
+                <input
+                  id="plan-units"
+                  type="number"
+                  inputMode="numeric"
+                  min={minUnits}
+                  max={MAX_UNITS}
+                  value={unitsText}
+                  onChange={(event) => {
+                    setUnitsText(event.target.value);
+                    const units = Number.parseInt(event.target.value, 10);
+                    if (units >= minUnits) setUnits(units);
+                  }}
+                  onBlur={() => {
+                    const units = Number.parseInt(unitsText, 10);
+                    setUnitsText(String(setUnits(Number.isNaN(units) ? minUnits : units)));
+                  }}
+                  className="h-10 w-20 rounded-lg border border-input bg-background px-3 text-center font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+                <button type="button" aria-label="One more unit" onClick={() => setUnitsText(String(setUnits(plan.units + 1)))}
+                  className="h-10 w-10 rounded-lg border border-input text-lg font-semibold">
+                  +
+                </button>
+              </div>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              You have {formatNumber(minUnits)} {minUnits === 1 ? 'unit' : 'units'} in Assetta. Vacant units count.
+              {plan.units > minUnits
+                ? ` This plan leaves room for ${formatNumber(plan.units - minUnits)} more.`
+                : ' Add room here before adding more units.'}
+            </p>
+          </div>
         )}
 
         {METERED_FEATURES.map((feature) => (
@@ -152,7 +192,7 @@ export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, lockedUnits, chil
                 We suggest {formatNumber(suggestedSms)}, which allows two reminders per unit.
               </p>
             )}
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
               {feature.options.map((option) => {
                 const selected = plan[feature.key] === option.quantity;
                 return (

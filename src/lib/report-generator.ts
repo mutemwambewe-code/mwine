@@ -5,9 +5,13 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { jsPDF as jsPDFType } from 'jspdf';
 import * as XLSX from 'xlsx';
-import { format } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
+import { leaseEndLabel } from '@/lib/lease';
 import type { Tenant, EnrichedPayment, Property, OverviewStats } from './types';
 import { occupiedUnitCount } from '@/lib/units';
+
+/** "Active" while the lease runs, otherwise the next step the landlord chose. */
+const leaseState = (tenant: Tenant) => leaseEndLabel(tenant, startOfDay(new Date()))?.text ?? 'Active';
 
 // Extend the jsPDF interface to include autoTable
 declare module 'jspdf' {
@@ -112,7 +116,7 @@ export const generateTenantListPDF = (tenants: Tenant[]) => {
   const doc = new jsPDF();
   addHeader(doc, "Tenant List");
 
-  const tableColumn = ["Name", "Property", "Unit", "Phone", "Email", "Rent Status"];
+  const tableColumn = ["Name", "Property", "Unit", "Phone", "Email", "Rent Status", "Lease"];
   const tableRows: (string | number)[][] = [];
 
   tenants.forEach(tenant => {
@@ -123,6 +127,7 @@ export const generateTenantListPDF = (tenants: Tenant[]) => {
       tenant.phone,
       tenant.email || 'N/A',
       tenant.rentStatus,
+      leaseState(tenant),
     ];
     tableRows.push(tenantData);
   });
@@ -150,6 +155,7 @@ export const generateTenantListExcel = (tenants: Tenant[]) => {
       Phone: t.phone,
       Email: t.email || 'N/A',
       'Rent Status': t.rentStatus,
+      Lease: leaseState(t),
       'Rent Amount': t.rentAmount,
       'Lease Start': t.leaseStartDate,
       'Lease End': t.leaseEndDate,

@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Search } from 'lucide-react';
-import { Badge } from '../ui/badge';
+import { TenantStatus } from '../tenants/tenant-status';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useRouter } from 'next/navigation';
@@ -17,12 +17,6 @@ interface TenantReportTableProps {
   tenants: Tenant[];
 }
 
-const statusStyles = {
-  Paid: 'success',
-  Pending: 'warning',
-  Overdue: 'destructive',
-  Expired: 'secondary',
-} as const;
 
 export function TenantReportTable({ tenants }: TenantReportTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
@@ -33,6 +27,7 @@ export function TenantReportTable({ tenants }: TenantReportTableProps) {
     return tenants
       .filter(tenant => {
         if (statusFilter === 'All') return true;
+        if (statusFilter === 'LeaseEnded') return Boolean(tenant.leaseEnded);
         return tenant.rentStatus === statusFilter;
       })
       .filter(tenant =>
@@ -73,6 +68,7 @@ export function TenantReportTable({ tenants }: TenantReportTableProps) {
                 <SelectItem value="Paid">Paid</SelectItem>
                 <SelectItem value="Pending">Pending</SelectItem>
                 <SelectItem value="Overdue">Overdue</SelectItem>
+                <SelectItem value="LeaseEnded">Lease ended</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -105,9 +101,7 @@ export function TenantReportTable({ tenants }: TenantReportTableProps) {
                   <TableCell className="hidden lg:table-cell">{format(new Date(tenant.leaseEndDate), 'PPP')}</TableCell>
                   <TableCell>ZMW {tenant.rentAmount.toLocaleString()}</TableCell>
                   <TableCell>
-                    <Badge variant={statusStyles[tenant.rentStatus]} className="text-xs">
-                      {tenant.rentStatus}
-                    </Badge>
+                    <TenantStatus tenant={tenant} />
                   </TableCell>
                 </TableRow>
               ))}

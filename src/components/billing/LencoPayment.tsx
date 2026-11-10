@@ -18,7 +18,6 @@ interface LencoPaymentProps {
     reference: string;
     firstName?: string;
     lastName?: string;
-    phone?: string;
     autoOpen?: boolean;
     billing?: {
         streetAddress?: string;
@@ -55,7 +54,6 @@ export function LencoPayment({
     reference: initialReference,
     firstName,
     lastName,
-    phone,
     autoOpen = false,
     billing,
     onSuccess,
@@ -121,6 +119,19 @@ export function LencoPayment({
         }
     }, [autoOpen]);
 
+    /** Tells the server this attempt is over. Best effort: a failure only means it may show as waiting once more. */
+    const cancelPayment = async (reference: string) => {
+        try {
+            await fetch('/api/payments/cancel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(await authHeaders(user)) },
+                body: JSON.stringify({ reference }),
+            });
+        } catch {
+            // Nothing to do: the next payment supersedes it anyway.
+        }
+    };
+
     const checkStatus = async () => {
         if (!user?.uid) return;
         try {
@@ -175,11 +186,8 @@ export function LencoPayment({
             const initRes = await fetch('/api/payments/initiate', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...(await authHeaders(user)) },
-                body: JSON.stringify({
-                    plan,
-                    mobileNumber: phone || "0970000000",
-                    provider: "MTN"
-                })
+                // The payer types their mobile money number into Lenco's window, so none is sent here.
+                body: JSON.stringify({ plan })
             });
 
             const initData = await initRes.json();
@@ -212,16 +220,18 @@ export function LencoPayment({
                 email: email || user?.email,
                 amount: initData.amount,
                 currency: "ZMW",
+                // No phone: Lenco would put it in the mobile money box, and payers should
+                // start from an empty box and type the number they are paying from.
                 customer: {
                     firstName: firstName || user?.displayName?.split(' ')[0] || 'Customer',
                     lastName: lastName || user?.displayName?.split(' ').slice(1).join(' ') || '',
-                    phone: phone || "0970000000",
                 },
                 // Only the reference we created is checked, never one the widget reports.
                 onSuccess: endWith(() => {
                     verifyPayment(refToUse);
                 }),
                 onClose: endWith(() => {
+                    void cancelPayment(refToUse);
                     setStatus('idle');
                     setNotice('Payment cancelled. You have not been charged.');
                     if (onClose) onClose();
@@ -269,10 +279,10 @@ export function LencoPayment({
 
             // A payment that was declined, cancelled, never started or does not
             // belong to this account is finished: stop waiting and allow a new attempt.
-            const finished = ['failed', 'rejected', 'not_started'].includes(data.status) || res.status === 404;
+            const finished = ['failed', 'rejected', 'not_started', 'cancelled'].includes(data.status) || res.status === 404;
             if (finished) {
                 setStatus('idle');
-                const neverStarted = data.status === 'not_started' || res.status === 404;
+                const neverStarted = data.status === 'not_started' || data.status === 'cancelled' || res.status === 404;
                 if (neverStarted && closedWindow) setNotice('Payment cancelled. You have not been charged.');
                 const message = neverStarted
                     ? null
@@ -331,12 +341,15 @@ export function LencoPayment({
                     </p>
                     <button
                         onClick={() => {
+                            // The old attempt is cancelled first, so it never comes back as waiting.
+                            if (currentReference) void cancelPayment(currentReference);
                             setStatus('idle');
                             setError(null);
+                            setNotice('Payment cancelled. If you already approved it on your phone, your plan still activates once it arrives.');
                         }}
                         className="text-[10px] text-muted-foreground underline"
                     >
-                        Start a new payment
+                        Cancel this payment
                     </button>
                 </div>
             )}

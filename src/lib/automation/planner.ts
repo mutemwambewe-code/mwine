@@ -16,7 +16,7 @@ export type PlannedMessage = {
 
 type PlannableTenant = Pick<
     Tenant,
-    'id' | 'name' | 'property' | 'unit' | 'rentAmount' | 'leaseStartDate' | 'leaseEndDate' | 'paymentHistory' | 'remindersPaused'
+    'id' | 'name' | 'property' | 'unit' | 'rentAmount' | 'leaseStartDate' | 'leaseEndDate' | 'paymentHistory' | 'remindersPaused' | 'leaseEndPlan'
 >;
 
 function baseValues(tenant: PlannableTenant): Record<string, string> {
@@ -37,7 +37,8 @@ export function planTenantMessages(tenant: PlannableTenant, settings: Automation
     const rentAmount = Number(tenant.rentAmount) || 0;
     const reminders = settings.rentReminders;
 
-    if (reminders.enabled && rent.rentStatus !== 'Expired' && rentAmount > 0) {
+    // Once a lease has ended the landlord decides what happens next, so reminders stop until it is renewed.
+    if (reminders.enabled && !rent.leaseEnded && rentAmount > 0) {
         const dueDate = parseISO(rent.nextDueDate);
         const days = daysUntil(dueDate, today);
         const dueValues = { due_date: formatLongDate(dueDate) };

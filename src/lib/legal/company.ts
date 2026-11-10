@@ -35,7 +35,8 @@ export const COMPANY = {
  */
 export const LEGAL_VERSION = '2026-11-07';
 
-export const LEGAL_EFFECTIVE_DATE = '7 November 2026';
+/** The date shown on both pages. Change it with every edit; raise LEGAL_VERSION too when account holders must accept again. */
+export const LEGAL_EFFECTIVE_DATE = '10 November 2026';
 
 /** "Assetta is run by X, a Y, PACRA number Z" with the blanks left out. */
 export function supplierLine(): string {

@@ -120,6 +120,52 @@ export function generateUnitLabels(scheme: UnitScheme): string[] {
   return result;
 }
 
+/** The first of `candidates` that splits `count` into whole groups no bigger than `maxGroup`, with at most `maxGroups` groups. */
+function evenSplit(count: number, candidates: number[], maxGroup: number, maxGroups: number): { groups: number; size: number } | null {
+  for (const size of candidates) {
+    if (Number.isInteger(size) && size >= 1 && size <= maxGroup && count % size === 0 && count / size <= maxGroups) return { groups: count / size, size };
+  }
+  for (let size = Math.min(count, maxGroup); size >= 1; size--) {
+    if (count % size === 0 && count / size <= maxGroups) return { groups: count / size, size };
+  }
+  return null;
+}
+
+/** When no even split exists (a large prime), the layout with the fewest extra units. */
+function nearestSplit(count: number, maxGroup: number, maxGroups: number): { groups: number; size: number } {
+  let best = { groups: Math.ceil(count / maxGroup), size: maxGroup };
+  for (let size = 1; size <= maxGroup; size++) {
+    const groups = Math.ceil(count / size);
+    if (groups <= maxGroups && groups * size < best.groups * best.size) best = { groups, size };
+  }
+  return best;
+}
+
+/**
+ * Switches naming style while keeping exactly the same number of units, so
+ * trying the styles one after another never adds or drops any. "My own names"
+ * starts empty, ready for the landlord's own list.
+ */
+export function convertUnitScheme(scheme: UnitScheme, kind: UnitScheme['kind'], prefix: string): UnitScheme {
+  const count = Math.min(MAX_UNITS_PER_PROPERTY, Math.max(1, generateUnitLabels(scheme).length));
+  switch (kind) {
+    case 'numbered':
+      return { kind, prefix, count, start: 1, pad: false };
+    case 'blocks': {
+      // Two blocks when the units split evenly, otherwise one block (A1, A2…).
+      const split = evenSplit(count, count >= 4 ? [count / 2, count] : [count], 500, 52) ?? nearestSplit(count, 500, 52);
+      return { kind, blocks: split.groups, perBlock: split.size };
+    }
+    case 'floors': {
+      // The ground floor counts as one of the levels, so levels × units per floor = count.
+      const split = evenSplit(count, [4, 6, 5, 8, 3, 10, 2], 200, 201) ?? nearestSplit(count, 200, 201);
+      return { kind, floors: split.groups - 1, perFloor: split.size, ground: true };
+    }
+    default:
+      return { kind: 'custom', text: '' };
+  }
+}
+
 export function newUnitId(): string {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);

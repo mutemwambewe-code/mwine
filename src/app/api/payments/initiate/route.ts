@@ -5,33 +5,10 @@ import { getUidFromRequest } from '@/lib/server-auth';
 import { parsePlan, planKey, quotePlan } from '@/lib/pricing';
 import { countUserUnits } from '@/lib/usage';
 
-const IS_SANDBOX = process.env.LENCO_IS_SANDBOX === 'true';
-const LENCO_BASE_URL = IS_SANDBOX
-    ? 'https://sandbox.lenco.co/access/v2/collections/mobile-money'
-    : 'https://api.lenco.co/access/v2/collections/mobile-money';
-const TIMEOUT_MS = 20000;
-
 function generateReference(userId?: string) {
     const timestamp = Math.floor(Date.now() / 1000);
     const cleanUserId = (userId || 'unknown').replace(/[^a-zA-Z0-9]/g, '');
     return `SUB-${timestamp}-${cleanUserId}-${crypto.randomBytes(4).toString('hex')}`;
-}
-
-function validateZambianNumber(number: string) {
-    const clean = number.replace(/\s+/g, '');
-    return /^(?:\+260|260|0)?(95|96|97|76|77)\d{7}$/.test(clean);
-}
-
-function normalizeProvider(provider: string) {
-    const map: Record<string, string> = {
-        MTN: 'mtn',
-        AIRTEL: 'airtel',
-        ZAMTEL: 'zamtel'
-    };
-
-    const upper = provider.toUpperCase();
-    if (!map[upper]) throw new Error('Unsupported mobile money provider');
-    return map[upper];
 }
 
 export async function POST(req: NextRequest) {
@@ -43,22 +20,16 @@ export async function POST(req: NextRequest) {
         const adminDb = getAdminDb();
         const body = await req.json();
 
+        // The payer types their mobile money number and network into Lenco's own
+        // window, so this record holds neither.
         const selection = parsePlan(body.plan);
-        const mobileNumber = String(body.mobileNumber || '');
-        const provider = String(body.provider || '');
-
         if (!selection)
             return NextResponse.json({ error: 'Please choose a valid plan.' }, { status: 400 });
 
-        if (!validateZambianNumber(mobileNumber))
-            return NextResponse.json({ error: 'Invalid Zambian mobile number' }, { status: 400 });
-
-        if (!provider)
-            return NextResponse.json({ error: 'Provider required' }, { status: 400 });
-
-        // The price always comes from the server, using the units in the account.
-        // A client cannot set its own amount or report fewer units than it has.
-        const plan = { ...selection, units: Math.max(1, await countUserUnits(adminDb, userId)) };
+        // The price always comes from the server. The plan covers the units in the
+        // account, or more when the landlord is paying ahead for units they are
+        // about to add, but never fewer than they have.
+        const plan = { ...selection, units: Math.max(1, selection.units, await countUserUnits(adminDb, userId)) };
         const amount = quotePlan(plan).amountDue;
         const selectedPlanKey = planKey(plan);
 
@@ -97,8 +68,6 @@ export async function POST(req: NextRequest) {
                 plan,
                 planKey: selectedPlanKey,
                 currency: 'ZMW',
-                mobileNumber,
-                provider: provider,
                 status: 'initiated', // Initial State
                 reference: reference,
                 createdAt: new Date().toISOString(),

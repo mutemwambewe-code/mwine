@@ -118,7 +118,7 @@ export function LogPayment({ tenant, children }: LogPaymentProps) {
                 <FormItem>
                   <FormLabel>Payment Amount (ZMW)</FormLabel>
                   <FormControl>
-                    <Input type="number" {...field} />
+                    <Input type="number" inputMode="decimal" placeholder="0.00" {...field} value={field.value || ''} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

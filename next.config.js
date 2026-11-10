@@ -10,6 +10,8 @@ const tokenPageHeaders = (referrer) => [
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
 ];
 
+// Kept switched off: public/sw.js is written by hand (offline pages and caching
+// rules for token pages). Enabling this would overwrite it with a generated one.
 const withPWA = require('@ducanh2912/next-pwa').default({
   dest: 'public',
   disable: true,
@@ -60,6 +62,8 @@ const nextConfig = {
       // Later rules override the one above for the same header.
       // QR pages send their origin only, never the path that holds the token:
       // the Turnstile bot check on their forms needs to know which site it is on.
+      // The service worker is checked for updates on every visit, so fixes reach phones quickly.
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }] },
       { source: '/q/:path*', headers: tokenPageHeaders('strict-origin') },
       { source: '/track/:path*', headers: tokenPageHeaders('no-referrer') },
     ];

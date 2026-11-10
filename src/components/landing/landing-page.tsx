@@ -139,7 +139,7 @@ const FAQS = [
   },
   {
     question: 'What if my portfolio grows?',
-    answer: 'Your bill follows the real number of units in your account. If you add more units than your plan covers, update your plan on the Billing page to keep sending messages.',
+    answer: 'Your bill follows the real number of units in your account. Before you add more units than your plan covers, Assetta asks you to make room for them on the Billing page, and any time you have already paid for carries over.',
   },
   {
     question: 'What if I run out of SMS?',

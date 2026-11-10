@@ -439,7 +439,7 @@ export function InvoiceComposer() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className={cn(index !== 0 && "sr-only")}>Amount</FormLabel>
-                          <FormControl><Input type="number" {...field} className="w-32" placeholder="0.00" disabled={recipientType === 'group'} /></FormControl>
+                          <FormControl><Input type="number" inputMode="decimal" {...field} value={field.value || ''} className="w-32" placeholder="0.00" disabled={recipientType === 'group'} /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}

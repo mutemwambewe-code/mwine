@@ -12,6 +12,7 @@ import dynamic from 'next/dynamic';
 import { Skeleton } from '../ui/skeleton';
 import { RentStatusChart } from './rent-status-chart';
 import { useUtility } from '../utilities/utility-provider';
+import { GettingStarted } from '../tutorial/getting-started';
 
 const TenantActivity = dynamic(
   () => import('@/components/dashboard/tenant-activity'),
@@ -52,6 +53,8 @@ export default function DashboardPage({ title }: { title?: string }) {
         </div>
       </div>
       
+      <GettingStarted />
+
       <OverviewCards />
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">

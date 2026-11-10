@@ -49,8 +49,6 @@ export async function GET(req: NextRequest) {
             payment: {
                 reference: payment.reference,
                 amount: payment.amount,
-                provider: payment.provider,
-                mobileNumber: payment.mobileNumber,
                 createdAt: createdAt.toISOString()
             }
         });

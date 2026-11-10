@@ -3,13 +3,15 @@
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { isPublicPath } from '@/lib/public-paths';
+import { BrandedLoader } from '@/components/layout/branded-loader';
 
 /**
  * The landlord app, loaded as its own chunk so the public pages never download
  * Firebase, the data providers or the payment script.
  */
-const AppProviderTree = dynamic(() =>
-  import('@/components/providers/app-provider-tree').then((module) => module.AppProviderTree)
+const AppProviderTree = dynamic(
+  () => import('@/components/providers/app-provider-tree').then((module) => module.AppProviderTree),
+  { loading: () => <BrandedLoader /> }
 );
 
 export function ClientProviders({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { countries } from '@/lib/countries';
 import { QR_LIMITS } from '@/lib/qr/shared';
@@ -25,6 +25,98 @@ export function randomKey(): string {
 /** The code's token, from the page address (/q/{token}). */
 export function tokenFromPath(): string {
   return window.location.pathname.split('/')[2] ?? '';
+}
+
+const DRAFT_PREFIX = 'assetta_draft:';
+const DRAFT_MAX_LENGTH = 4000;
+const KEY_SHAPE = /^[A-Za-z0-9_-]{16,64}$/;
+
+/**
+ * Keeps what was typed in this tab only (sessionStorage), so a reload, or a tab
+ * a cheap phone closed to save memory, comes back as it was, with the same
+ * retry key so nothing is sent twice. Only the fields in `keep` are saved: never
+ * the ticks, the hidden bot field or the bot check. The draft is removed once
+ * the form is sent, and the browser drops it when the tab closes. Returns the
+ * function that removes it.
+ */
+export function useDraft<K extends string>(
+  kind: 'apply' | 'report',
+  fields: Record<K, unknown>,
+  keep: readonly K[],
+  key: string,
+  restore: (saved: Partial<Record<K, string>>, key: string | null) => void
+): () => void {
+  const [name, setName] = useState<string | null>(null);
+  const restoreRef = useRef(restore);
+  useEffect(() => {
+    restoreRef.current = restore;
+  });
+
+  useEffect(() => {
+    const draftName = `${DRAFT_PREFIX}${kind}:${tokenFromPath()}`;
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem(draftName) ?? 'null');
+      if (saved && typeof saved === 'object') {
+        const record = saved as Record<string, unknown>;
+        const values: Partial<Record<K, string>> = {};
+        for (const field of keep) {
+          const value = record[field];
+          if (typeof value === 'string' && value.length <= DRAFT_MAX_LENGTH) values[field] = value;
+        }
+        const savedKey = typeof record.key === 'string' && KEY_SHAPE.test(record.key) ? record.key : null;
+        restoreRef.current(values, savedKey);
+      }
+    } catch {
+      // No storage (a private window, or blocked): the form simply starts empty.
+    }
+    setName(draftName);
+  }, [kind, keep]);
+
+  useEffect(() => {
+    if (!name) return;
+    try {
+      const value: Record<string, string> = { key };
+      for (const field of keep) value[field] = String(fields[field] ?? '');
+      sessionStorage.setItem(name, JSON.stringify(value));
+    } catch {
+      // Storage full or blocked: typing still works, only the safety copy is lost.
+    }
+  }, [name, fields, keep, key]);
+
+  return useCallback(() => {
+    if (!name) return;
+    try {
+      sessionStorage.removeItem(name);
+    } catch {
+      // Nothing to remove.
+    }
+  }, [name]);
+}
+
+/**
+ * After a refused send, moves focus (and the screen) to the first answer that
+ * needs fixing, rather than leaving people at the button wondering which one.
+ */
+export function useFocusFirstInvalid() {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [signal, setSignal] = useState(0);
+  useEffect(() => {
+    if (signal > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [signal]);
+  return { formRef, focusFirstInvalid: useCallback(() => setSignal((value) => value + 1), []) };
+}
+
+/** The heading of a success screen. It takes focus, so the screen scrolls to it and screen readers read it. */
+export function SuccessHeading({ children, className = '' }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <h2 ref={ref} tabIndex={-1} className={`text-xl font-bold text-brand-navy outline-none ${className}`}>
+      {children}
+    </h2>
+  );
 }
 
 /** Marks an input invalid and points it at its message. */
@@ -97,10 +189,11 @@ type Check = { key: string; label: string; checked: boolean; onChange: (checked:
 /** The consent and age boxes, with a link to the privacy notice. */
 export function ConsentChecks({ checks, errors, privacyLabel }: { checks: Check[]; errors: FieldErrors; privacyLabel: string }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-1">
       {checks.map((check) => (
         <div key={check.key}>
-          <label className="flex items-start gap-3 text-sm leading-relaxed">
+          {/* The whole row is the tap target, at least 44px tall for thumbs on small phones. */}
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-sm leading-relaxed">
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" checked={check.checked}
               onChange={(e) => check.onChange(e.target.checked)} {...errorProps(errors, check.key)} />
             <span>{check.label}</span>
@@ -108,7 +201,7 @@ export function ConsentChecks({ checks, errors, privacyLabel }: { checks: Check[
           {errors[check.key] && <FieldError id={check.key} message={errors[check.key]!} className="mt-1 pl-8" />}
         </div>
       ))}
-      <a href="/privacy" target="_blank" rel="noopener" className="inline-block pl-8 text-sm font-medium text-primary underline underline-offset-2">
+      <a href="/privacy" target="_blank" rel="noopener" className="inline-block py-2 pl-8 text-sm font-medium text-primary underline underline-offset-2">
         {privacyLabel}
       </a>
     </div>
