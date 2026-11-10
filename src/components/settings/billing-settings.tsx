@@ -56,9 +56,9 @@ export function BillingSettings() {
                                     {subscription.isActive ? 'Active Plan' : 'Free Trial'}
                                 </span>
                                 {subscription.isActive ? (
-                                    <Badge className="bg-green-600">Active {isAdmin ? '(Admin)' : ''}</Badge>
+                                    <Badge variant="success">Active {isAdmin ? '(Admin)' : ''}</Badge>
                                 ) : isTrialing ? (
-                                    <Badge variant="secondary" className="bg-blue-100 text-blue-700">{trialDaysLeft} Days Left</Badge>
+                                    <Badge variant="secondary" className="bg-primary/10 text-primary">{trialDaysLeft} Days Left</Badge>
                                 ) : (
                                     <Badge variant="destructive">Expired</Badge>
                                 )}

@@ -58,8 +58,8 @@ export function MessageLogs() {
                   <TableRow key={log.id} onClick={() => handleRowClick(log.id)} className="cursor-pointer">
                      <TableCell className="px-2">
                       {log.direction === 'incoming' ? 
-                        <ArrowLeft className="h-4 w-4 text-blue-500" /> : 
-                        <ArrowRight className="h-4 w-4 text-accent" />
+                        <ArrowLeft className="h-4 w-4 text-primary" aria-label="Received" /> :
+                        <ArrowRight className="h-4 w-4 text-muted-foreground" aria-label="Sent" />
                       }
                     </TableCell>
                     <TableCell>

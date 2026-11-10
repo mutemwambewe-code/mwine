@@ -31,7 +31,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const REPORT_LIMITS = { perCodeDay: 60 } as const;
 
 export type ReportOutcome =
-  | { status: 'created' | 'duplicate'; reference: string; trackingToken: string }
+  | { status: 'created' | 'duplicate'; reference: string; trackingToken: string; verified: boolean }
   | { status: 'rate-limited' };
 
 export function reportLimits(ip: string | null, token: string): Limit[] {
@@ -68,7 +68,7 @@ export async function submitReport(
     const [retry, phone] = await tx.getAll(retryRef, phoneRef);
     const earlier = retry.data();
     if (earlier?.reference && earlier?.trackingToken) {
-      return { status: 'duplicate', reference: String(earlier.reference), trackingToken: String(earlier.trackingToken) };
+      return { status: 'duplicate', reference: String(earlier.reference), trackingToken: String(earlier.trackingToken), verified: earlier.verified === true };
     }
 
     const limits = await holdLimits(db, tx, reportLimits(ip, code.token), now);
@@ -111,9 +111,9 @@ export async function submitReport(
       updatedAt: at,
     });
     tx.create(db.collection(QR_TRACKING).doc(trackingToken), { ownerUid: code.ownerUid, ticketId: ref.id, expireAt: recordExpiry });
-    tx.set(retryRef, { reference, trackingToken, ticketId: ref.id, expireAt: recordExpiry });
+    tx.set(retryRef, { reference, trackingToken, ticketId: ref.id, verified: tenantId !== null, expireAt: recordExpiry });
     // Only the first report of the day starts the window, so a run of reports all point at the same first one.
     if (!repeatOf) tx.set(phoneRef, { ticketId: ref.id, at, expireAt: recordExpiry });
-    return { status: 'created', reference, trackingToken };
+    return { status: 'created', reference, trackingToken, verified: tenantId !== null };
   });
 }

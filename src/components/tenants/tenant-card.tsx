@@ -4,7 +4,6 @@
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Tenant } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -13,6 +12,7 @@ import Link from 'next/link';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { EditTenant } from './edit-tenant';
 import { LogPayment } from './log-payment';
+import { TenantStatus } from './tenant-status';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -31,13 +31,6 @@ import { useRouter } from 'next/navigation';
 interface TenantCardProps {
     tenant: Tenant;
 }
-
-const statusStyles = {
-    Paid: 'success',
-    Pending: 'warning',
-    Overdue: 'destructive',
-    Expired: 'secondary',
-} as const;
 
 export function TenantCard({ tenant }: TenantCardProps) {
     const { deleteTenant } = useTenants();
@@ -94,9 +87,7 @@ export function TenantCard({ tenant }: TenantCardProps) {
                             <p className="text-muted-foreground">Rent</p>
                             <p className="font-semibold">ZMW {tenant.rentAmount.toLocaleString()}</p>
                         </div>
-                        <Badge variant={statusStyles[tenant.rentStatus]} className="text-xs">
-                            {tenant.rentStatus}
-                        </Badge>
+                        <TenantStatus tenant={tenant} className="justify-end" />
                     </div>
                 </CardContent>
             </Link>

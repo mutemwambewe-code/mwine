@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { WORDMARK_PNG_BASE64, WORDMARK_SIZE } from '@/lib/brand/wordmark-png';
 import { formatDocDate, formatMoney } from '@/lib/documents/format';
+import { landlordContactLines, type LandlordContact } from '@/lib/landlord-contact';
 import {
   hasRentPaymentDetails,
   invoiceNumber,
@@ -29,6 +30,8 @@ export type InvoiceDocument = {
   tenantEmail?: string;
   landlordName: string;
   payment: RentPaymentDetails;
+  /** How to reach the landlord. Missing on documents saved before contacts existed. */
+  contact?: LandlordContact;
 };
 
 export type MessageDocument = {
@@ -38,6 +41,8 @@ export type MessageDocument = {
   property?: string;
   senderName: string;
   sentAt: string;
+  /** How to reach the sender. Missing on documents saved before contacts existed. */
+  contact?: LandlordContact;
 };
 
 const NAVY = '#00144A';
@@ -158,7 +163,9 @@ export function buildInvoicePdf(input: InvoiceDocument): jsPDF {
   w.doc.text('FROM', MARGIN + colW + 8, w.y);
   w.y += 5.5;
   w.paragraph(landlordName, 11, INK, 'bold', colW, MARGIN + colW + 8);
-  w.paragraph('Landlord or property manager', 9.5, MUTED, 'normal', colW, MARGIN + colW + 8);
+  const contactLines = landlordContactLines(input.contact);
+  if (contactLines.length === 0) w.paragraph('Landlord or property manager', 9.5, MUTED, 'normal', colW, MARGIN + colW + 8);
+  for (const line of contactLines) w.paragraph(line, 9.5, BODY, 'normal', colW, MARGIN + colW + 8);
   w.y = Math.max(leftBottom, w.y) + 8;
 
   // Items
@@ -251,6 +258,7 @@ export function buildMessagePdf(input: MessageDocument): jsPDF {
     ['To', input.recipientName],
     ...(input.property ? ([['Property', input.property]] as [string, string][]) : []),
     ['From', input.senderName],
+    ...landlordContactLines(input.contact).map((line): [string, string] => ['', line]),
     ['Sent', formatDocDate(input.sentAt)],
   ];
   for (const [label, value] of rows) {

@@ -3,7 +3,7 @@
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore'
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore } from 'firebase/firestore'
 
 // IMPORTANT: DO NOT MODIFY THIS FUNCTION
 export function initializeFirebase() {
@@ -27,11 +27,33 @@ export function initializeFirebase() {
   return getSdks(getApp());
 }
 
+let firestoreInstance: Firestore | null = null;
+
+/**
+ * Firestore with an on-device cache in the browser, so records already seen
+ * open without a signal and changes made offline sync when it returns. One
+ * cache is shared across tabs. Signing out clears it (signOutAndClear). On the
+ * server, or where the browser has no IndexedDB, the normal memory cache is used.
+ */
+function firestoreFor(firebaseApp: FirebaseApp): Firestore {
+  if (firestoreInstance) return firestoreInstance;
+  const canPersist = typeof window !== 'undefined' && 'indexedDB' in window;
+  try {
+    firestoreInstance = canPersist
+      ? initializeFirestore(firebaseApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
+      : getFirestore(firebaseApp);
+  } catch {
+    // Already set up (a hot reload in development): use the existing instance.
+    firestoreInstance = getFirestore(firebaseApp);
+  }
+  return firestoreInstance;
+}
+
 export function getSdks(firebaseApp: FirebaseApp) {
   return {
     firebaseApp,
     auth: getAuth(firebaseApp),
-    firestore: getFirestore(firebaseApp)
+    firestore: firestoreFor(firebaseApp)
   };
 }
 

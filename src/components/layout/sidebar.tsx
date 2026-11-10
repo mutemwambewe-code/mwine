@@ -38,6 +38,7 @@ export function Sidebar() {
                                         <TooltipTrigger asChild>
                                             <Link
                                                 href={href}
+                                                data-tour={href.slice(1)}
                                                 className={cn(
                                                     'relative flex h-12 w-12 items-center justify-center rounded-xl transition-all duration-300 group shrink-0',
                                                     isActive

@@ -150,7 +150,7 @@ export function AddUtilityBill({ children, propertyId }: { children?: React.Reac
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Total Bill Amount (ZMW)</FormLabel>
-                    <FormControl><Input type="number" {...field} /></FormControl>
+                    <FormControl><Input type="number" inputMode="decimal" placeholder="0.00" {...field} value={field.value || ''} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

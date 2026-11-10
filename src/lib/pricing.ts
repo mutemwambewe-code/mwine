@@ -83,9 +83,16 @@ export const METERED_FEATURES = [
         key: 'sms',
         label: 'SMS messages',
         question: 'SMS each month',
+        // Small bundles so a landlord pays for the texts they need. No bundle costs
+        // less per text than the 500 bundle (K0.80) until 1,000 and above.
+        // Approved 9 November 2026.
         options: [
             { quantity: 0, price: 0 },
+            { quantity: 50, price: 49 },
+            { quantity: 150, price: 129 },
+            { quantity: 300, price: 249 },
             { quantity: 500, price: 399 },
+            { quantity: 1000, price: 749 },
             { quantity: 2000, price: 1399 },
             { quantity: 5000, price: 2999 },
             { quantity: 20000, price: 9999 },
@@ -124,7 +131,8 @@ export type PlanQuote = {
     yearlySaving: number;
 };
 
-export const DEFAULT_PLAN: PlanSelection = { tier: 'pro', units: 20, sms: 500, email: 500, cycle: 'monthly' };
+// The SMS bundle matches recommendedSms(20): two texts a unit, rounded up to a bundle.
+export const DEFAULT_PLAN: PlanSelection = { tier: 'pro', units: 20, sms: 50, email: 500, cycle: 'monthly' };
 
 /** Money is added and compared in whole ngwee, so decimals cannot drift. */
 export function toNgwee(kwacha: number): number {

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { DollarSign, Home, Users, AlertTriangle, FileText, Clock, MoreVertical, TrendingUp, Eye, FileSpreadsheet, ReceiptText } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { totalOwed } from '@/lib/rent';
 import { useTenants } from '../tenants/tenant-provider';
 import { isWithinInterval, addDays, startOfMonth, parseISO, isBefore, endOfMonth, getMonth, getYear } from 'date-fns';
 import { useProperties } from '../properties/property-provider';
@@ -34,9 +35,8 @@ export function OverviewCards() {
         })
         .reduce((sum, p) => sum + p.amount, 0);
 
-    const outstandingRent = tenants
-        .filter(t => t.rentStatus === 'Pending' || t.rentStatus === 'Overdue')
-        .reduce((sum, t) => sum + t.rentAmount, 0);
+    // What tenants actually owe, including months of arrears and leases that have ended.
+    const outstandingRent = totalOwed(tenants);
 
 
     const occupancyRate = totalUnits > 0 ? ((occupiedUnits / totalUnits) * 100).toFixed(1) : '0.0';
@@ -85,8 +85,8 @@ export function OverviewCards() {
             reportHref: '/reports?highlight=occupancy-report',
             description: (
                 <span className="flex items-center gap-1">
-                    <TrendingUp className="h-4 w-4 text-accent" />
-                    <span className="text-accent">{occupancyRate}%</span> occupancy
+                    <TrendingUp className="h-4 w-4 text-primary" />
+                    <span className="font-semibold text-primary">{occupancyRate}%</span> occupancy
                 </span>
             ),
         },
@@ -97,7 +97,7 @@ export function OverviewCards() {
             description: 'Require follow-up',
             className: 'text-yellow-600 dark:text-yellow-400',
             iconClassName: 'bg-yellow-500/10',
-            href: '/tenants?filter=Overdue,Pending,Expired',
+            href: '/tenants?filter=Overdue,Pending',
             reportHref: '/reports?highlight=outstanding-rent'
         },
         {
@@ -105,8 +105,8 @@ export function OverviewCards() {
             value: upcomingExpirations,
             icon: Clock,
             description: 'Leases ending soon',
-            className: 'text-blue-600 dark:text-blue-400',
-            iconClassName: 'bg-blue-500/10',
+            className: 'text-primary',
+            iconClassName: 'bg-primary/10',
             href: '/tenants',
             reportHref: '/reports?highlight=lease-expiry'
         },

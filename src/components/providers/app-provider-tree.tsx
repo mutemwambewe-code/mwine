@@ -14,6 +14,8 @@ import { TutorialProvider } from '../tutorial/tutorial-provider';
 import { InstallPrompt } from '../pwa/install-prompt';
 import { UtilityProvider } from '../utilities/utility-provider';
 import { FeedbackPrompt } from '../feedback/feedback-prompt';
+import { UnitAllowanceProvider } from '../billing/unit-allowance';
+import { OfflineSupport } from '../pwa/offline-support';
 import { SubscriptionProvider } from '@/hooks/use-subscription';
 import { getLencoScriptUrl } from '@/lib/lenco-sdk';
 
@@ -24,6 +26,7 @@ function AppPrompts() {
 
   return (
     <>
+      <OfflineSupport />
       <InstallPrompt />
       <FeedbackPrompt />
     </>
@@ -43,6 +46,7 @@ export function AppProviderTree({ children }: { children: React.ReactNode }) {
         <SubscriptionProvider>
           <TutorialProvider>
             <PropertyProvider>
+              <UnitAllowanceProvider>
               <TenantProvider>
                 <TemplateProvider>
                   <MessageLogProvider>
@@ -57,6 +61,7 @@ export function AppProviderTree({ children }: { children: React.ReactNode }) {
                   </MessageLogProvider>
                 </TemplateProvider>
               </TenantProvider>
+              </UnitAllowanceProvider>
             </PropertyProvider>
             <Toaster />
           </TutorialProvider>

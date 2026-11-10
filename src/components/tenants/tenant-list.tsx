@@ -15,8 +15,9 @@ import { AddTenant } from './add-tenant';
 import { Skeleton } from '../ui/skeleton';
 import { cn } from '@/lib/utils';
 
-type FilterStatus = 'Paid' | 'Pending' | 'Overdue' | 'Expired';
-const ALL_STATUSES: FilterStatus[] = ['Paid', 'Pending', 'Overdue', 'Expired'];
+type FilterStatus = 'Paid' | 'Pending' | 'Overdue' | 'LeaseEnded';
+const FILTER_LABELS: Record<FilterStatus, string> = { Paid: 'Paid', Pending: 'Pending', Overdue: 'Overdue', LeaseEnded: 'Lease ended' };
+const ALL_STATUSES = Object.keys(FILTER_LABELS) as FilterStatus[];
 
 function TenantListSkeleton() {
   return (
@@ -77,7 +78,8 @@ export function TenantList() {
   const getFiltersFromURL = (): FilterStatus[] => {
     const filterParam = searchParams.get('filter');
     if (!filterParam) return [];
-    const filters = filterParam.split(',') as FilterStatus[];
+    // Older links say Expired for what is now Lease ended.
+    const filters = filterParam.split(',').map((f) => (f === 'Expired' ? 'LeaseEnded' : f)) as FilterStatus[];
     return filters.filter(f => ALL_STATUSES.includes(f));
   };
 
@@ -107,7 +109,7 @@ export function TenantList() {
   const filteredTenants = tenants
     .filter((tenant) => {
       if (activeFilters.length === 0) return true;
-      return activeFilters.includes(tenant.rentStatus);
+      return activeFilters.some((filter) => (filter === 'LeaseEnded' ? tenant.leaseEnded : tenant.rentStatus === filter));
     })
     .filter((tenant) =>
       tenant.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -149,7 +151,7 @@ export function TenantList() {
                   <Button
                     variant={isSelected ? 'default' : 'outline'}
                     onClick={() => handleFilterToggle(status)}
-                    className="capitalize h-10 pl-3 pr-4 rounded-md text-xs sm:text-sm"
+                    className="h-10 pl-3 pr-4 rounded-md text-xs sm:text-sm"
                     aria-pressed={isSelected}
                   >
                     <div className={cn(
@@ -158,7 +160,7 @@ export function TenantList() {
                     )}>
                       {isSelected && <CheckIcon className="h-3 w-3 text-primary" />}
                     </div>
-                    {status}
+                    {FILTER_LABELS[status]}
                   </Button>
                 </div>
               )

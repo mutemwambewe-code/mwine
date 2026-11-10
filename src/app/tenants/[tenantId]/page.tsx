@@ -4,7 +4,6 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useTenants } from '@/components/tenants/tenant-provider';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -14,6 +13,8 @@ import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { LogPayment } from '@/components/tenants/log-payment';
 import { EditTenant } from '@/components/tenants/edit-tenant';
+import { LeaseEndPanel } from '@/components/tenants/lease-end-panel';
+import { TenantStatus } from '@/components/tenants/tenant-status';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -28,13 +29,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-
-const statusStyles = {
-  Paid: 'success',
-  Pending: 'warning',
-  Overdue: 'destructive',
-  Expired: 'secondary',
-} as const;
 
 function TenantDetailPage({ title }: { title?: string }) {
   const params = useParams();
@@ -87,6 +81,7 @@ function TenantDetailPage({ title }: { title?: string }) {
           Back
         </Button>
       </div>
+      {tenant.leaseEnded && <LeaseEndPanel tenant={tenant} />}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1 flex flex-col gap-6">
           <Card>
@@ -101,9 +96,7 @@ function TenantDetailPage({ title }: { title?: string }) {
               <CardDescription>
                 {tenant.property} - Unit {tenant.unit}
               </CardDescription>
-              <Badge variant={statusStyles[tenant.rentStatus]} className="text-sm mt-2">
-                {tenant.rentStatus}
-              </Badge>
+              <TenantStatus tenant={tenant} className="mt-2 justify-center" badgeClassName="text-sm" />
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center gap-3 text-sm">

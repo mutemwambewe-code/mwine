@@ -1,13 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Building2, Hash, Layers, PenLine } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { MAX_UNITS_PER_PROPERTY, generateUnitLabels, type UnitScheme } from '@/lib/units';
+import { MAX_UNITS_PER_PROPERTY, convertUnitScheme, generateUnitLabels, type UnitScheme } from '@/lib/units';
 
 const STYLES = [
   { kind: 'numbered', label: 'Numbered', example: 'Flat 1, Flat 2', icon: Hash },
@@ -16,22 +16,19 @@ const STYLES = [
   { kind: 'custom', label: 'My own names', example: 'Any names', icon: PenLine },
 ] as const;
 
-/** Switches style while keeping roughly the same number of units. */
-function convert(scheme: UnitScheme, kind: UnitScheme['kind'], prefix: string): UnitScheme {
-  const count = Math.max(1, generateUnitLabels(scheme).length);
-  switch (kind) {
-    case 'numbered':
-      return { kind, prefix, count, start: 1, pad: false };
-    case 'blocks':
-      return { kind, blocks: 2, perBlock: Math.max(1, Math.ceil(count / 2)) };
-    case 'floors':
-      return { kind, floors: Math.max(1, Math.ceil(count / 4)), perFloor: 4, ground: true };
-    default:
-      return { kind: 'custom', text: generateUnitLabels(scheme).join('\n') };
-  }
-}
-
+/**
+ * A count box that can be emptied while typing: tapping it selects the number so
+ * a new one replaces it, and it settles on the nearest allowed value when left.
+ */
 function NumberField({ id, label, value, onChange, min = 0, max }: { id: string; label: string; value: number; onChange: (n: number) => void; min?: number; max: number }) {
+  const [text, setText] = useState(Number.isFinite(value) ? String(value) : '');
+  const [editing, setEditing] = useState(false);
+
+  // Follow changes made elsewhere, such as switching naming style, but never mid-typing.
+  useEffect(() => {
+    if (!editing) setText(Number.isFinite(value) ? String(value) : '');
+  }, [value, editing]);
+
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs">{label}</Label>
@@ -41,8 +38,17 @@ function NumberField({ id, label, value, onChange, min = 0, max }: { id: string;
         inputMode="numeric"
         min={min}
         max={max}
-        value={Number.isFinite(value) ? value : ''}
-        onChange={(event) => onChange(Math.min(max, Math.max(min, Math.floor(Number(event.target.value) || 0))))}
+        value={text}
+        onFocus={(event) => {
+          setEditing(true);
+          event.currentTarget.select();
+        }}
+        onChange={(event) => {
+          setText(event.target.value);
+          const typed = Math.floor(Number(event.target.value));
+          if (event.target.value.trim() !== '' && Number.isFinite(typed)) onChange(Math.min(max, Math.max(min, typed)));
+        }}
+        onBlur={() => setEditing(false)}
         className="h-10"
       />
     </div>
@@ -74,7 +80,7 @@ export function UnitNamingFields({
           <button
             key={kind}
             type="button"
-            onClick={() => scheme.kind !== kind && onChange(convert(scheme, kind, defaultPrefix))}
+            onClick={() => scheme.kind !== kind && onChange(convertUnitScheme(scheme, kind, defaultPrefix))}
             className={cn(
               'flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-colors',
               scheme.kind === kind ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50'

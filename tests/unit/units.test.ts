@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   allowsSharedUnits,
+  convertUnitScheme,
   generateUnitLabels,
   makeUnits,
   newUnitId,
@@ -141,5 +142,41 @@ describe('setting up units for an older property', () => {
 
   test('only boarding houses share rooms', () => {
     expect([allowsSharedUnits('Boarding House'), allowsSharedUnits('Residential Apartments')]).toEqual([true, false]);
+  });
+});
+
+describe('switching naming style', () => {
+  const count = (scheme: Parameters<typeof generateUnitLabels>[0]) => generateUnitLabels(scheme).length;
+
+  test.each([1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 20, 37, 120, 1000, 1998])('keeps exactly %i units through every style, in any order', (units) => {
+    let scheme: Parameters<typeof generateUnitLabels>[0] = { kind: 'numbered', prefix: 'Flat', count: units, start: 1, pad: false };
+    for (const kind of ['floors', 'blocks', 'numbered', 'floors', 'floors', 'blocks', 'blocks', 'numbered'] as const) {
+      scheme = convertUnitScheme(scheme, kind, 'Flat');
+      expect(scheme.kind).toBe(kind);
+      expect(count(scheme)).toBe(units);
+    }
+  });
+
+  test('a large prime count that no layout fits gains the fewest units, once, and then stays put', () => {
+    for (const units of [499, 1999]) {
+      let scheme: Parameters<typeof generateUnitLabels>[0] = convertUnitScheme({ kind: 'numbered', prefix: 'Flat', count: units, start: 1, pad: false }, 'floors', 'Flat');
+      const settled = count(scheme);
+      expect(settled - units).toBeLessThanOrEqual(2);
+      for (const kind of ['numbered', 'blocks', 'floors', 'numbered', 'floors'] as const) {
+        scheme = convertUnitScheme(scheme, kind, 'Flat');
+        expect(count(scheme)).toBe(settled);
+      }
+    }
+  });
+
+  test('"My own names" starts empty instead of copying the previous list', () => {
+    const custom = convertUnitScheme({ kind: 'floors', floors: 2, perFloor: 4, ground: true }, 'custom', 'Flat');
+    expect(custom).toEqual({ kind: 'custom', text: '' });
+  });
+
+  test('a split that reads naturally is chosen', () => {
+    expect(convertUnitScheme({ kind: 'numbered', prefix: 'Flat', count: 8, start: 1, pad: false }, 'blocks', 'Flat')).toEqual({ kind: 'blocks', blocks: 2, perBlock: 4 });
+    expect(convertUnitScheme({ kind: 'numbered', prefix: 'Flat', count: 12, start: 1, pad: false }, 'floors', 'Flat')).toEqual({ kind: 'floors', floors: 2, perFloor: 4, ground: true });
+    expect(convertUnitScheme({ kind: 'numbered', prefix: 'Flat', count: 5, start: 1, pad: false }, 'blocks', 'Flat')).toEqual({ kind: 'blocks', blocks: 1, perBlock: 5 });
   });
 });

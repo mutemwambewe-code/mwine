@@ -1,4 +1,6 @@
+import { after } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { alertNewRequest, defaultAlertDeps } from '@/lib/requests/alerts';
 import { newReference, submitApplication } from '@/lib/qr/applications';
 import { parseApplication } from '@/lib/qr/forms';
 import { publicReply, readPublicBody } from '@/lib/qr/http';
@@ -42,6 +44,22 @@ export async function POST(req: Request) {
 
     const outcome = await submitApplication(getAdminDb(), code, input, ip);
     if (outcome.status === 'rate-limited') return reply({ ok: false, error: 'rate-limited' }, 429);
+    // Saved first; the landlord's alert goes after the answer, and a failed alert loses nothing.
+    if (outcome.status === 'created') {
+      const view = code.view;
+      after(() =>
+        alertNewRequest(defaultAlertDeps(), code.ownerUid, {
+          type: 'application',
+          propertyName: code.property.name ?? '',
+          name: input.name,
+          waitingList: view.type === 'apply' && view.waitingList,
+          desiredUnit: input.desiredUnit,
+          moveInDate: input.moveInDate,
+          occupants: input.occupants,
+          reference: outcome.reference,
+        })
+      );
+    }
     return reply({ ok: true, reference: outcome.reference }, 200);
   } catch (error) {
     console.error('[QR] Application not saved:', (error as { code?: unknown })?.code ?? 'unknown');

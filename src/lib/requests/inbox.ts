@@ -31,7 +31,10 @@ export class InboxError extends Error {
 const str = (value: unknown, max = 2000) => (typeof value === 'string' ? value.slice(0, max) : '');
 const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
-function toApplication(doc: DocumentSnapshot): InboxApplication {
+/** A snapshot, or a snapshot with a just-saved change applied: only the id and data are read. */
+type DocLike = Pick<DocumentSnapshot, 'id' | 'data'>;
+
+function toApplication(doc: DocLike): InboxApplication {
   const d = doc.data() ?? {};
   const status = APPLICATION_STATUSES.includes(d.status) ? (d.status as TenantApplicationStatus) : 'new';
   return {
@@ -60,7 +63,7 @@ function toApplication(doc: DocumentSnapshot): InboxApplication {
   };
 }
 
-function toTicket(doc: DocumentSnapshot): InboxTicket {
+function toTicket(doc: DocLike): InboxTicket {
   const d = doc.data() ?? {};
   return {
     id: doc.id,
@@ -120,7 +123,7 @@ export async function updateApplication(db: Firestore, uid: string, id: string, 
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new InboxError('not-found');
     tx.update(ref, { ...patch, updatedAt: now.toISOString() });
-    return toApplication({ id, data: () => ({ ...snapshot.data(), ...patch, updatedAt: now.toISOString() }) } as DocumentSnapshot);
+    return toApplication({ id, data: () => ({ ...snapshot.data(), ...patch, updatedAt: now.toISOString() }) });
   });
 }
 
@@ -135,7 +138,7 @@ export async function approveApplication(db: Firestore, uid: string, id: string,
     if (!tenant.exists) throw new InboxError('no-tenant');
     const change = { status: 'approved', tenantId, updatedAt: now.toISOString() };
     tx.update(ref, change);
-    return toApplication({ id, data: () => ({ ...snapshot.data(), ...change }) } as DocumentSnapshot);
+    return toApplication({ id, data: () => ({ ...snapshot.data(), ...change }) });
   });
 }
 
@@ -153,7 +156,7 @@ export async function updateTicket(db: Firestore, uid: string, id: string, patch
     const change: Record<string, unknown> = { ...rest, updatedAt: now.toISOString() };
     if (assignedVendorId !== undefined) change.assignedVendorId = assignedVendorId ?? '';
     tx.update(ref, change);
-    return toTicket({ id, data: () => ({ ...snapshot.data(), ...change }) } as DocumentSnapshot);
+    return toTicket({ id, data: () => ({ ...snapshot.data(), ...change }) });
   });
 }
 

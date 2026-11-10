@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Badge } from '../ui/badge';
+import { TenantStatus } from '../tenants/tenant-status';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -18,12 +18,6 @@ interface FinancialReportProps {
   tenants: Tenant[];
 }
 
-const statusStyles = {
-  Paid: 'success',
-  Pending: 'warning',
-  Overdue: 'destructive',
-  Expired: 'secondary',
-} as const;
 
 
 export function FinancialReport({ payments, tenants }: FinancialReportProps) {
@@ -45,7 +39,8 @@ export function FinancialReport({ payments, tenants }: FinancialReportProps) {
         if (lastPayment) {
           paidTenantsInfo.push({ tenant, payment: lastPayment });
         }
-      } else if (new Date(tenant.leaseEndDate) >= currentMonthStart) {
+      } else {
+        // Owing money is what counts, whether or not the lease has ended.
         unpaidTenants.push(tenant);
       }
     });
@@ -132,9 +127,7 @@ export function FinancialReport({ payments, tenants }: FinancialReportProps) {
                   <TableCell className='text-right'>ZMW {tenant.rentAmount.toLocaleString()}</TableCell>
                   <TableCell className='text-right'>
                     <Link href={`/communication?tenantId=${tenant.id}`}>
-                      <Badge variant={statusStyles[tenant.rentStatus]} className="text-xs">
-                        {tenant.rentStatus}
-                      </Badge>
+                      <TenantStatus tenant={tenant} className="justify-end" />
                     </Link>
                   </TableCell>
                 </TableRow>

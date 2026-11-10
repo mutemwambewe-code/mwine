@@ -97,6 +97,12 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ success: false, message: 'User ID missing in record' }, { status: 400 });
         }
 
+        // A payment the user cancelled stays cancelled while Lenco still calls it
+        // pending, so it never comes back as "waiting". Success above still activates it.
+        if (currentData?.status === 'cancelled' && lencoStatus !== 'failed') {
+            return NextResponse.json({ success: false, status: 'cancelled', message: 'This payment was cancelled.' });
+        }
+
         // Mapping Lenco status to our State Machine
         let nextStatus = currentData?.status;
         if (lencoStatus === 'failed') nextStatus = 'failed';

@@ -8,14 +8,15 @@ import type { PropertyUnit, TicketKind, TicketUrgency } from '@/lib/types';
 import { TurnstileWidget } from './turnstile';
 import { PUBLIC_COPY } from './copy';
 import {
-  ConsentChecks, Field, FieldError, FormAlert, Honeypot, INPUT, PhoneField, SubmitButton, UnavailableNotice, errorProps, randomKey,
-  tokenFromPath, type FieldErrors,
+  ConsentChecks, Field, FieldError, FormAlert, Honeypot, INPUT, PhoneField, SubmitButton, SuccessHeading, UnavailableNotice, errorProps,
+  randomKey, tokenFromPath, useDraft, useFocusFirstInvalid, type FieldErrors,
 } from './form-parts';
 
 /**
  * The form on a Report QR page: maintenance or complaint first, then the
  * details. If sending fails, everything typed stays, and a retry reuses the
- * same key so the report is never saved twice.
+ * same key so the report is never saved twice. A copy of the answers is kept
+ * in this tab until it is sent, so a reload loses nothing.
  */
 type Props = {
   units: PropertyUnit[] | null;
@@ -55,6 +56,8 @@ const EMPTY: Fields = {
 };
 
 const copy = PUBLIC_COPY.reportForm;
+/** Kept in the tab's draft. Never the ticks or the hidden bot field. */
+const DRAFT_FIELDS = ['kind', 'category', 'urgency', 'unitId', 'unit', 'description', 'name', 'country', 'phone'] as const;
 const CHOICE =
   'flex cursor-pointer items-start gap-3 rounded-xl border-2 p-4 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring';
 
@@ -67,6 +70,16 @@ export function ReportForm({ units, controllerName, check, siteKey }: Props) {
   const [resetSignal, setResetSignal] = useState(0);
   const [idempotencyKey, setIdempotencyKey] = useState(randomKey);
   const [sent, setSent] = useState<{ reference: string; trackingUrl: string } | null>(null);
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+  const clearDraft = useDraft('report', fields, DRAFT_FIELDS, idempotencyKey, (saved, key) => {
+    // Only choices this page offers come back; anything else starts empty.
+    const kind = TICKET_KINDS.find((option) => option.value === saved.kind)?.value ?? '';
+    const urgency = TICKET_URGENCIES.find((option) => option.value === saved.urgency)?.value ?? '';
+    const category = kind && saved.category && categoriesFor(kind).includes(saved.category) ? saved.category : '';
+    const unitId = saved.unitId && (saved.unitId === UNIT_ELSEWHERE || units?.some((unit) => unit.id === saved.unitId)) ? saved.unitId : '';
+    setFields((current) => ({ ...current, ...saved, kind, urgency, category, unitId }));
+    if (key) setIdempotencyKey(key);
+  });
   const controller = controllerName || copy.fallbackController;
 
   if (check === 'unavailable') return <UnavailableNotice message={copy.unavailable} />;
@@ -104,6 +117,7 @@ export function ReportForm({ units, controllerName, check, siteKey }: Props) {
       });
       const result = await response.json().catch(() => ({ ok: false, error: 'failed' }));
       if (result.ok && typeof result.trackingPath === 'string' && result.trackingPath.startsWith('/track/')) {
+        clearDraft();
         setSent({ reference: String(result.reference), trackingUrl: `${window.location.origin}${result.trackingPath}` });
         return;
       }
@@ -112,7 +126,10 @@ export function ReportForm({ units, controllerName, check, siteKey }: Props) {
         window.location.reload();
         return;
       }
-      if (result.error === 'invalid') setErrors(result.fields ?? {});
+      if (result.error === 'invalid') {
+        setErrors(result.fields ?? {});
+        focusFirstInvalid();
+      }
       setFormError(copy.errors[result.error as keyof typeof copy.errors] ?? copy.errors.failed);
     } catch {
       setFormError(copy.errors.failed);
@@ -126,7 +143,7 @@ export function ReportForm({ units, controllerName, check, siteKey }: Props) {
   const descriptionLeft = QR_LIMITS.description - fields.description.length;
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-6 rounded-2xl border bg-card p-5 shadow-sm">
+    <form ref={formRef} onSubmit={submit} noValidate className="space-y-6 rounded-2xl border bg-card p-5 shadow-sm">
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-semibold">{copy.kind}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -253,7 +270,7 @@ function ReportSent({ reference, trackingUrl, controller, onAnother }: { referen
     <section className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm" aria-live="polite">
       <CheckCircle2 className="h-10 w-10 text-green-600" aria-hidden />
       <div>
-        <h2 className="text-xl font-bold text-brand-navy">{copy.success.title}</h2>
+        <SuccessHeading>{copy.success.title}</SuccessHeading>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{copy.success.body(controller)}</p>
       </div>
       <div>

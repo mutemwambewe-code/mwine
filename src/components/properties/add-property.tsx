@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { UnitNamingFields } from './unit-naming';
+import { useUnitAllowance } from '@/components/billing/unit-allowance';
 import { defaultScheme, defaultUnitPrefix, generateUnitLabels, makeUnits, type UnitScheme } from '@/lib/units';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -77,6 +78,8 @@ export function AddProperty({ children, onPropertyAdded, asChild, className }: {
     });
   }, [propertyType]);
 
+  const { ensureRoomFor } = useUnitAllowance();
+
   function onSubmit(values: FormData) {
     const labels = generateUnitLabels(scheme);
     if (labels.length === 0) {
@@ -84,6 +87,8 @@ export function AddProperty({ children, onPropertyAdded, asChild, className }: {
       return;
     }
     setUnitError('');
+    // A paid plan covers a set number of units: offer to update it rather than go over.
+    if (!ensureRoomFor(labels.length)) return;
     const unitList = makeUnits(labels);
     const newProperty = addProperty({ ...values, units: unitList.length, unitList });
     

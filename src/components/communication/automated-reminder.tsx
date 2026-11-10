@@ -25,6 +25,7 @@ import type { Tenant } from '@/lib/types';
 import { useProperties } from '../properties/property-provider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { MessageTemplates } from './message-templates';
+import { WhatsAppSender } from './whatsapp-sender';
 import { sendTenantSms } from '@/app/actions/send-sms';
 import { useUser } from '@/firebase';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
@@ -496,10 +497,15 @@ export function AutomatedReminder({ message, setMessage }: AutomatedReminderProp
             </div>
 
           </CardContent>
-          <CardFooter className="flex justify-end items-center border-t pt-6">
+          <CardFooter className="flex flex-wrap justify-end items-center gap-2 border-t pt-6">
+            <WhatsAppSender
+              recipients={recipientType === 'individual' ? (selectedTenant ? [selectedTenant] : []) : editableRecipients}
+              personalise={(tenant) => replacePlaceholders(message, tenant)}
+              disabled={!message || isSending}
+            />
             <Button onClick={handleSend} disabled={isSendDisabled}>
               {isSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-              Send Message
+              Send by SMS
             </Button>
           </CardFooter>
         </form>

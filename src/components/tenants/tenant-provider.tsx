@@ -46,7 +46,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     // One lookup table instead of searching every property for every tenant.
     const propertiesByName = new Map(properties.map((p) => [p.name, p]));
     return (tenantsData || []).map(tenant => {
-      const { rentStatus, nextDueDate, balance } = calculateRentDetails(tenant);
+      const { rentStatus, nextDueDate, balance, leaseEnded } = calculateRentDetails(tenant);
       const property = propertiesByName.get(tenant.property);
       return {
         ...tenant,
@@ -56,6 +56,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         // The stored ID wins; older tenants without one are matched by name.
         propertyId: tenant.propertyId || property?.id,
         balance,
+        leaseEnded,
       }
     });
   }, [tenantsData, properties]);
@@ -92,9 +93,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const updateTenant = useCallback(async (tenant: Tenant) => {
     if (!tenantsCollection) return;
     const docRef = doc(tenantsCollection, tenant.id);
-    const { rentStatus, nextDueDate, balance } = calculateRentDetails(tenant);
+    const stored = { ...tenant };
+    // Worked out again on every read, so it is never saved.
+    delete stored.leaseEnded;
+    const { rentStatus, nextDueDate, balance } = calculateRentDetails(stored);
     const tenantWithStatus = {
-      ...tenant,
+      ...stored,
       rentStatus,
       nextDueDate,
       balance

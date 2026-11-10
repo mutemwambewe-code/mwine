@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import { brandFont } from '@/lib/fonts';
 import { AuthRedirect } from '@/components/landing/auth-redirect';
 import { LandingPage } from '@/components/landing/landing-page';
 import { PLATFORM_FEE } from '@/lib/pricing';
 
-const landingFont = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap' });
 
 const TITLE = 'Assetta | The flagship platform for Zambian property portfolios';
 const DESCRIPTION =
@@ -38,7 +37,7 @@ const structuredData = {
 
 export default function Home() {
   return (
-    <div className={`landing ${landingFont.className}`}>
+    <div className={`landing ${brandFont.className}`}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <AuthRedirect />
       <LandingPage />

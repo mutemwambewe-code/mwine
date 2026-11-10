@@ -31,6 +31,7 @@ import { addMonths, endOfMonth, endOfYear, format, getYear, startOfMonth, startO
 import { LeaseExpiryReport } from '@/components/reports/lease-expiry-report';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { totalOwed } from '@/lib/rent';
 import { Suspense } from 'react';
 
 function ReportsPageContent() {
@@ -90,10 +91,8 @@ function ReportsPageContent() {
         new Date(t.leaseStartDate) <= endDate && new Date(t.leaseEndDate) >= startDate
     );
     
-    // For outstanding rent, we should probably consider the current state regardless of date range.
-    const outstandingRent = tenants
-        .filter(t => t.rentStatus === 'Pending' || t.rentStatus === 'Overdue')
-        .reduce((sum, t) => sum + t.rentAmount, 0);
+    // What tenants owe today, whatever the date range: every unpaid month, including after a lease ends.
+    const outstandingRent = totalOwed(tenants);
 
     const totalUnits = properties.reduce((sum, prop) => sum + prop.units, 0);
     const occupiedUnits = tenants.length;

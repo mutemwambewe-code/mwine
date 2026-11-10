@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runDailyAutomations } from '@/lib/automation/runner';
+import { defaultAlertDeps, sendHeldAlerts } from '@/lib/requests/alerts';
 import { secretsMatch } from '@/lib/server-auth';
 
 export const dynamic = 'force-dynamic';
@@ -20,9 +21,15 @@ export async function GET(req: NextRequest) {
     }
 
     try {
+        const started = Date.now();
         const summary = await runDailyAutomations(new Date(), RUN_BUDGET_MS);
         console.log('[Automations] Daily run finished:', JSON.stringify(summary));
-        return NextResponse.json(summary);
+        // One morning summary per landlord for requests held since their last alert.
+        const alerts = await sendHeldAlerts(defaultAlertDeps(), { deadline: started + 55_000 }).catch((error) => {
+            console.error('[Alerts] Morning summaries failed:', error?.code ?? 'unknown');
+            return null;
+        });
+        return NextResponse.json({ ...summary, requestAlerts: alerts });
     } catch (error) {
         console.error('[Automations] Daily run failed:', error);
         return NextResponse.json({ error: 'Automation run failed' }, { status: 500 });

@@ -156,7 +156,7 @@ export function EditUtilityBill({ bill, children }: EditUtilityBillProps) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Total Bill Amount (ZMW)</FormLabel>
-                    <FormControl><Input type="number" {...field} /></FormControl>
+                    <FormControl><Input type="number" inputMode="decimal" placeholder="0.00" {...field} value={field.value || ''} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

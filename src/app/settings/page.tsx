@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, CheckCircle, Edit, Loader2, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Edit, Loader2, Moon, PlayCircle, ShieldCheck, Sun } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useUser } from '@/firebase';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,11 @@ import { sendVerificationEmail } from '@/lib/verification-email';
 import { RentPaymentSettings } from '@/components/settings/rent-payment-settings';
 import { PlanStatusCard } from '@/components/settings/plan-status-card';
 import { YourDataSettings } from '@/components/settings/your-data-settings';
+import { RequestAlertSettings } from '@/components/settings/request-alert-settings';
+import { useTutorial } from '@/components/tutorial/tutorial-provider';
+import { FeedbackCard } from '@/components/settings/feedback-card';
+import { InstallAppCard } from '@/components/pwa/install-app-card';
+import { LandlordContactSettings } from '@/components/settings/landlord-contact-settings';
 
 const SETTINGS_TABS = ['profile', 'payments', 'preferences', 'data'];
 
@@ -63,11 +68,11 @@ export default function SettingsPage() {
     }
   }, [user, form]);
 
+  const { replay } = useTutorial();
   const handleReplayTutorial = () => {
-    toast({
-      title: "Coming soon",
-      description: "Tutorial replay will be available in a future update.",
-    });
+    // The tour points at the menu, and the checklist lives on the dashboard.
+    replay();
+    router.push('/dashboard');
   };
 
   async function onSubmit(values: FormData) {
@@ -152,7 +157,8 @@ export default function SettingsPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="payments" className="mt-10 outline-none">
+        <TabsContent value="payments" className="mt-10 space-y-8 outline-none">
+          <LandlordContactSettings />
           <RentPaymentSettings />
         </TabsContent>
 
@@ -289,6 +295,11 @@ export default function SettingsPage() {
         </TabsContent>
 
         <TabsContent value="preferences" className="space-y-8 mt-10 outline-none">
+          <RequestAlertSettings />
+          <div className="grid gap-8 sm:grid-cols-2">
+            <InstallAppCard />
+            <FeedbackCard />
+          </div>
           <div className="grid gap-8 sm:grid-cols-2">
             <Card className="border-border/50 shadow-xl shadow-primary/5 glass-card group transition-all duration-300 hover:scale-[1.01]">
               <CardHeader className="pb-4">
@@ -313,11 +324,11 @@ export default function SettingsPage() {
 
             <Card className="border-border/50 shadow-xl shadow-primary/5 glass-card group transition-all duration-300 hover:scale-[1.01]">
               <CardHeader className="pb-4">
-                <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center mb-3 group-hover:bg-blue-500/20 transition-colors">
-                  <Edit className="h-5 w-5 text-blue-500" />
+                <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center mb-3 group-hover:bg-primary/20 transition-colors">
+                  <Edit className="h-5 w-5 text-primary" />
                 </div>
-                <CardTitle className="text-xl">Tutorial Status</CardTitle>
-                <CardDescription>Manage your onboarding experience.</CardDescription>
+                <CardTitle className="text-xl">Tutorial</CardTitle>
+                <CardDescription>The one-minute tour and the getting-started checklist.</CardDescription>
               </CardHeader>
               <CardContent className="pt-2">
                 <Button
@@ -325,8 +336,8 @@ export default function SettingsPage() {
                   variant="outline"
                   className="w-full h-14 rounded-xl font-bold border-border/50 hover:bg-background shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2"
                 >
-                  <Loader2 className="h-4 w-4 text-muted-foreground" />
-                  Replay Introductory Tutorial
+                  <PlayCircle className="h-4 w-4 text-muted-foreground" />
+                  Replay the tutorial
                 </Button>
               </CardContent>
             </Card>

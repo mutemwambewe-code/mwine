@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { signOut } from 'firebase/auth';
+import { signOutAndClear } from '@/firebase/sign-out';
 import { Loader2 } from 'lucide-react';
 import {
   AlertDialog,
@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useSubscription } from '@/hooks/use-subscription';
 import { acceptLegalTerms } from '@/app/actions/legal';
 import { LEGAL_VERSION } from '@/lib/legal/company';
@@ -26,6 +26,7 @@ import { LEGAL_VERSION } from '@/lib/legal/company';
  */
 export function LegalConsentPrompt() {
   const auth = useAuth();
+  const firestore = useFirestore();
   const { user } = useUser();
   const { userProfile, isLoading } = useSubscription();
   const [agreed, setAgreed] = useState(false);
@@ -78,7 +79,7 @@ export function LegalConsentPrompt() {
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <AlertDialogFooter className="gap-2">
-          <Button variant="ghost" onClick={() => signOut(auth)}>
+          <Button variant="ghost" onClick={() => void signOutAndClear(auth, firestore)}>
             Sign out
           </Button>
           <Button onClick={accept} disabled={!agreed || saving}>

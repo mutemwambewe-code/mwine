@@ -13,7 +13,8 @@ import { useRouter } from 'next/navigation';
 import { useTenants } from '../tenants/tenant-provider';
 import { Skeleton } from '../ui/skeleton';
 
-const COLORS = ['hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
+// Keyed by status, so a status with no tenants never shifts the others' colours.
+const COLORS: Record<string, string> = { Paid: 'hsl(var(--chart-2))', Pending: 'hsl(var(--chart-3))', Overdue: 'hsl(var(--chart-4))' };
 
 const CustomTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
@@ -49,8 +50,8 @@ export default function TenantActivity() {
     { name: 'Paid', value: tenants.filter(t => t.rentStatus === 'Paid').length },
     { name: 'Pending', value: tenants.filter(t => t.rentStatus === 'Pending').length },
     { name: 'Overdue', value: tenants.filter(t => t.rentStatus === 'Overdue').length },
-    { name: 'Expired', value: tenants.filter(t => t.rentStatus === 'Expired').length },
   ];
+  const shownData = statusData.filter((d) => d.value > 0);
 
   const totalTenants = tenants.length;
 
@@ -73,7 +74,7 @@ export default function TenantActivity() {
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
-              data={statusData.filter(d => d.value > 0)}
+              data={shownData}
               cx="50%"
               cy="50%"
               labelLine={true}
@@ -96,8 +97,8 @@ export default function TenantActivity() {
                 );
               }}
             >
-              {statusData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} stroke={'hsl(var(--card))'} strokeWidth={2} />
+              {shownData.map((entry) => (
+                <Cell key={entry.name} fill={COLORS[entry.name]} stroke={'hsl(var(--card))'} strokeWidth={2} />
               ))}
             </Pie>
             <Tooltip content={<CustomTooltip />} />

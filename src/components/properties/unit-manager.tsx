@@ -36,6 +36,7 @@ import {
 } from '@/lib/units';
 import { useProperties } from './property-provider';
 import { UnitNamingFields } from './unit-naming';
+import { useUnitAllowance } from '@/components/billing/unit-allowance';
 
 type Filter = 'all' | 'vacant' | 'occupied';
 const VISIBLE_STEP = 120;
@@ -95,6 +96,8 @@ export function UnitManager({ property, tenants }: { property: Property; tenants
     });
   }, [units, occupancy, filter, search]);
 
+  const { ensureRoomFor } = useUnitAllowance();
+
   async function persist(next: PropertyUnit[], message: string) {
     setBusy(true);
     try {
@@ -120,6 +123,7 @@ export function UnitManager({ property, tenants }: { property: Property; tenants
     if (labels.length === 0) return;
     // Reuse the suggested IDs so tenants matched in the suggestion keep their unit.
     const next = makeUnits(labels, suggestion.units);
+    if (!ensureRoomFor(next.length - (Number(property.units) || 0))) return;
     if (await persist(next, `${property.name} now has ${next.length} named units`)) setSetupOpen(false);
   }
 
@@ -139,6 +143,7 @@ export function UnitManager({ property, tenants }: { property: Property; tenants
 
   async function saveAdd() {
     if (!units || addPreview.fresh.length === 0) return;
+    if (!ensureRoomFor(addPreview.fresh.length)) return;
     const next = [...units, ...makeUnits(addPreview.fresh)].slice(0, MAX_UNITS_PER_PROPERTY);
     if (await persist(next, `${addPreview.fresh.length} unit${addPreview.fresh.length === 1 ? '' : 's'} added`)) setAddOpen(false);
   }

@@ -186,6 +186,11 @@ export default function PrivacyPage() {
           Assetta sends no marketing without consent, and every marketing message would carry a way to opt out (Electronic
           Communications and Transactions Act, 2021, ss64 and 65).
         </p>
+        <p>
+          A landlord can also send a message on WhatsApp. Assetta then opens WhatsApp on the landlord&apos;s own phone or computer
+          with the message written, the landlord sends it, and WhatsApp&apos;s own terms apply. Assetta keeps a copy in the
+          landlord&apos;s message log, marked as opened in WhatsApp, because it cannot see whether the message was sent.
+        </p>
       </LegalSection>
 
       <LegalSection title="Children">
@@ -198,7 +203,13 @@ export default function PrivacyPage() {
       <LegalSection title="Device storage">
         <p>
           Assetta keeps a few items in your browser: your sign-in, display theme, sidebar state, whether you have seen the
-          tutorial and the feedback prompt, and the plan you were choosing. We use no advertising or analytics trackers.
+          tutorial, the install suggestion and the feedback prompt, and the plan you were choosing. So that Assetta keeps working
+          without a signal, it also keeps a copy of your recent records on your device, and deletes it when you sign out. On a
+          shared computer, always sign out.
+        </p>
+        <p>
+          Public forms keep what you type in that browser tab until you send it or close the tab, so a dropped connection loses
+          nothing. We use no advertising or analytics trackers.
         </p>
       </LegalSection>
 

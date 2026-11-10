@@ -58,7 +58,6 @@ const formSchema = z.object({
   rentAmount: z.coerce.number().min(1, 'Rent amount must be positive.'),
   leaseStartDate: z.string().min(1, 'Lease start date is required.'),
   leaseEndDate: z.string().min(1, 'Lease end date is required.'),
-  rentStatus: z.enum(['Paid', 'Pending', 'Overdue', 'Expired']),
   avatarUrl: z.string().optional(),
 }).refine(data => {
     const selectedCountry = countries.find(c => c.dial_code === data.countryCode);
@@ -140,6 +139,10 @@ export function EditTenant({ tenant, children }: EditTenantProps) {
       avatarUrl: avatarPreview || values.avatarUrl || '',
       ...(selectedProperty ? { propertyId: selectedProperty.id } : {}),
     };
+    // New lease dates replace any plan made for the old lease's end.
+    if (tenant.leaseEndPlan && (values.leaseEndDate !== tenant.leaseEndDate || values.leaseStartDate !== tenant.leaseStartDate)) {
+      (updatedTenant as Record<string, unknown>).leaseEndPlan = deleteField();
+    }
     // Firestore rejects undefined, so a cleared unit is deleted explicitly.
     if (unitId) updatedTenant.unitId = unitId;
     else if (tenant.unitId) (updatedTenant as Record<string, unknown>).unitId = deleteField();
@@ -371,7 +374,7 @@ export function EditTenant({ tenant, children }: EditTenantProps) {
                             <FormItem>
                             <FormLabel>Rent Amount (ZMW)</FormLabel>
                             <FormControl>
-                                <Input type="number" {...field} />
+                                <Input type="number" inputMode="decimal" placeholder="0.00" {...field} value={field.value || ''} />
                             </FormControl>
                             <FormMessage />
                             </FormItem>
@@ -408,30 +411,6 @@ export function EditTenant({ tenant, children }: EditTenantProps) {
                     />
                 </div>
                 
-                <FormField
-                    control={form.control}
-                    name="rentStatus"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Rent Status (Manual Override)</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select rent status" />
-                            </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                            <SelectItem value="Paid">Paid</SelectItem>
-                            <SelectItem value="Pending">Pending</SelectItem>
-                            <SelectItem value="Overdue">Overdue</SelectItem>
-                            <SelectItem value="Expired">Expired</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-
                 <DialogFooter className="sticky bottom-0 bg-background py-4 -mx-6 px-6">
                 <Button type="submit">Save Changes</Button>
                 </DialogFooter>
