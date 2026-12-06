@@ -6,7 +6,7 @@ export const AppWordmark = ({ className }: { className?: string }) => {
     <div className={cn("relative flex items-center justify-start h-20 w-96", className)}>
       <NextImage
         src="/brand-logo-transparent.png"
-        alt="Assetta"
+        alt="Mwine"
         fill
         className="object-contain object-left"
         priority

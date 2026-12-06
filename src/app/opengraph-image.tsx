@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Assetta: every unit, every tenant, every kwacha';
+export const alt = 'Mwine: every unit, every tenant, every kwacha';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -21,14 +21,14 @@ export default function OpengraphImage() {
         }}
       >
         <div style={{ display: 'flex', fontSize: 40, fontWeight: 700, letterSpacing: 6 }}>
-          <span style={{ color: '#F97420' }}>A</span>
-          <span>SSETTA</span>
+          <span style={{ color: '#F97420' }}>M</span>
+          <span>WINE</span>
         </div>
         <div style={{ display: 'flex', marginTop: 48, fontSize: 76, fontWeight: 700, lineHeight: 1.1, maxWidth: 960 }}>
           Every unit. Every tenant. Every kwacha.
         </div>
         <div style={{ display: 'flex', marginTop: 32, fontSize: 32, color: '#C9D2E8' }}>
-          The flagship platform for Zambian property portfolios
+          Ownership. Intelligence. Control.
         </div>
       </div>
     ),
