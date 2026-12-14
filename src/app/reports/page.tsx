@@ -16,17 +16,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  generateTenantListPDF,
-  generateTenantListExcel,
-  generatePaymentHistoryPDF,
-  generatePaymentHistoryExcel,
-  generateSummaryReportExcel,
-  generateSummaryReportPDF,
-} from '@/lib/report-generator';
+import dynamic from 'next/dynamic';
+import { Skeleton } from '@/components/ui/skeleton';
 import { FinancialReport } from '@/components/reports/financial-report';
-import { OccupancyReport } from '@/components/reports/occupancy-report';
 import { TenantReportTable } from '@/components/reports/tenant-report-table';
+
+const OccupancyReport = dynamic(
+  () => import('@/components/reports/occupancy-report').then((mod) => mod.OccupancyReport),
+  { ssr: false, loading: () => <Skeleton className="h-[360px] w-full" /> }
+);
 import { addMonths, endOfMonth, endOfYear, format, getYear, startOfMonth, startOfYear, subMonths } from 'date-fns';
 import { LeaseExpiryReport } from '@/components/reports/lease-expiry-report';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -127,7 +125,15 @@ function ReportsPageContent() {
     return <div>Loading reports...</div>;
   }
 
-  const handleDownload = (type: 'tenantList' | 'paymentHistory' | 'summary', format: 'pdf' | 'excel') => {
+  const handleDownload = async (type: 'tenantList' | 'paymentHistory' | 'summary', format: 'pdf' | 'excel') => {
+    const {
+      generateTenantListPDF,
+      generateTenantListExcel,
+      generatePaymentHistoryPDF,
+      generatePaymentHistoryExcel,
+      generateSummaryReportExcel,
+      generateSummaryReportPDF,
+    } = await import('@/lib/report-generator');
     if (type === 'tenantList') {
       if (format === 'pdf') generateTenantListPDF(reportData.tenants);
       else generateTenantListExcel(reportData.tenants);

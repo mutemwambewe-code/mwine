@@ -29,8 +29,11 @@ import { useTutorial } from '@/components/tutorial/tutorial-provider';
 import { FeedbackCard } from '@/components/settings/feedback-card';
 import { InstallAppCard } from '@/components/pwa/install-app-card';
 import { LandlordContactSettings } from '@/components/settings/landlord-contact-settings';
+import { InvoiceBrandingSettings } from '@/components/settings/invoice-branding-settings';
+import { SmsSenderSettings } from '@/components/settings/sms-sender-settings';
+import { TeamSettings } from '@/components/settings/team-settings';
 
-const SETTINGS_TABS = ['profile', 'payments', 'preferences', 'data'];
+const SETTINGS_TABS = ['profile', 'payments', 'branding', 'team', 'preferences', 'data'];
 
 const formSchema = z.object({
   displayName: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -146,13 +149,19 @@ export default function SettingsPage() {
           <TabsTrigger value="profile" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Profile
           </TabsTrigger>
-          <TabsTrigger value="payments" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+          <TabsTrigger value="payments" className="rounded-xl px-5 sm:px-6 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Rent payments
           </TabsTrigger>
-          <TabsTrigger value="preferences" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+          <TabsTrigger value="branding" className="rounded-xl px-5 sm:px-6 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+            Branding &amp; SMS
+          </TabsTrigger>
+          <TabsTrigger value="team" className="rounded-xl px-5 sm:px-6 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+            Team
+          </TabsTrigger>
+          <TabsTrigger value="preferences" className="rounded-xl px-5 sm:px-6 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Preferences
           </TabsTrigger>
-          <TabsTrigger value="data" className="rounded-xl px-5 sm:px-8 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
+          <TabsTrigger value="data" className="rounded-xl px-5 sm:px-6 py-2 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-lg">
             Your data
           </TabsTrigger>
         </TabsList>
@@ -160,6 +169,15 @@ export default function SettingsPage() {
         <TabsContent value="payments" className="mt-10 space-y-8 outline-none">
           <LandlordContactSettings />
           <RentPaymentSettings />
+        </TabsContent>
+
+        <TabsContent value="branding" className="mt-10 space-y-8 outline-none">
+          <InvoiceBrandingSettings />
+          <SmsSenderSettings />
+        </TabsContent>
+
+        <TabsContent value="team" className="mt-10 space-y-8 outline-none">
+          <TeamSettings />
         </TabsContent>
 
         <TabsContent value="data" className="mt-10 outline-none">

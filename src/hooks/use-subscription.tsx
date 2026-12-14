@@ -38,13 +38,20 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
   const { data: realUserProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
 
-  const userProfile = realUserProfile || (user ? {
-    uid: user.uid,
-    email: user.email || '',
-    name: user.displayName || 'User',
-    subscription_status: 'INACTIVE',
-    role: 'USER'
-  } as UserProfile : null);
+  const userProfile = useMemo<UserProfile | null>(
+    () =>
+      realUserProfile ||
+      (user
+        ? ({
+            uid: user.uid,
+            email: user.email || '',
+            name: user.displayName || 'User',
+            subscription_status: 'INACTIVE',
+            role: 'USER',
+          } as UserProfile)
+        : null),
+    [realUserProfile, user]
+  );
 
   const subscription = useMemo<SubscriptionState>(() => {
     if (!userProfile) {
@@ -85,11 +92,16 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     };
   }, [userProfile]);
 
-  const value = {
-    userProfile,
-    subscription,
-    isLoading: isAuthLoading || isProfileLoading,
-  };
+  const isLoading = isAuthLoading || isProfileLoading;
+
+  const value = useMemo(
+    () => ({
+      userProfile,
+      subscription,
+      isLoading,
+    }),
+    [userProfile, subscription, isLoading]
+  );
 
   return <SubscriptionContext.Provider value={value}>{children}</SubscriptionContext.Provider>;
 }

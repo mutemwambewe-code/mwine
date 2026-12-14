@@ -28,18 +28,27 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+const FAILURE_BACKOFF_MS = 60 * 1000;
+
 async function fetchCounts(uid: string, getToken: () => Promise<string>) {
   if (inFlight) return inFlight;
   inFlight = (async () => {
     try {
       const result = await getRequestCounts(await getToken());
-      if (result.ok && uid === countsUid) {
-        counts = result.value;
-        fetchedAt = Date.now();
-        emit();
+      if (uid === countsUid) {
+        if (result.ok) {
+          counts = result.value;
+          fetchedAt = Date.now();
+          emit();
+        } else {
+          // Back off for 60s instead of leaving fetchedAt = 0 and retrying on every route change.
+          fetchedAt = Date.now() - (REFRESH_MS - FAILURE_BACKOFF_MS);
+        }
       }
     } catch {
-      // The badge is a convenience; the inbox shows the real lists.
+      if (uid === countsUid) {
+        fetchedAt = Date.now() - (REFRESH_MS - FAILURE_BACKOFF_MS);
+      }
     } finally {
       inFlight = null;
     }

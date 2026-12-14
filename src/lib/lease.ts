@@ -3,7 +3,7 @@ import { format, isAfter, isValid, parseISO, startOfDay, subDays } from 'date-fn
 /**
  * What happens once a lease has ended. In Zambia many tenants stay on after the
  * end date and keep paying, and an eviction needs written notice and, if the
- * tenant stays, a court order. So Assetta never treats an ended lease as an
+ * tenant stays, a court order. So Mwine never treats an ended lease as an
  * eviction by itself: it says "Lease ended" and the landlord picks the next
  * step on the tenant's page. Rent keeps falling due while the tenant stays, so
  * an ended lease never hides money owed.

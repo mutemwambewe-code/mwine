@@ -42,9 +42,9 @@ function save(uid: string, state: FeedbackState) {
 }
 
 /**
- * Asks, now and then, how likely someone is to recommend Assetta, with room for
+ * Asks, now and then, how likely someone is to recommend Mwine, with room for
  * a reason. A small card in the corner rather than a dialog, shown on the
- * schedule in src/lib/feedback-schedule.ts. Answers go to the Assetta team.
+ * schedule in src/lib/feedback-schedule.ts. Answers go to the Mwine team.
  */
 export function FeedbackPrompt() {
   const { user } = useUser();
@@ -107,7 +107,7 @@ export function FeedbackPrompt() {
     try {
       const result = await sendFeedbackEmail(await user.getIdToken(), reason, { score, source: 'prompt' });
       if (!result.success) throw new Error(result.message);
-      toast({ title: 'Thank you', description: 'Your answer goes straight to the people building Assetta.' });
+      toast({ title: 'Thank you', description: 'Your answer goes straight to the people building Mwine.' });
       close('answered');
     } catch {
       toast({ variant: 'destructive', title: 'Not sent', description: 'Please try again in a moment.' });
@@ -126,7 +126,7 @@ export function FeedbackPrompt() {
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
           <Heart className="h-4 w-4 text-primary" />
         </div>
-        <p className="flex-1 text-sm font-semibold leading-snug">How likely are you to recommend Assetta to another landlord?</p>
+        <p className="flex-1 text-sm font-semibold leading-snug">How likely are you to recommend Mwine to another landlord?</p>
         <button type="button" onClick={() => close('dismissed')} className="rounded-md p-1 text-muted-foreground hover:bg-muted" aria-label="Not now">
           <X className="h-4 w-4" />
         </button>
@@ -161,7 +161,7 @@ export function FeedbackPrompt() {
             maxLength={2000}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder={score >= 9 ? 'What do you value most?' : 'What would make Assetta better for you?'}
+            placeholder={score >= 9 ? 'What do you value most?' : 'What would make Mwine better for you?'}
             aria-label="Your reason (optional)"
           />
           <div className="flex justify-end gap-2">

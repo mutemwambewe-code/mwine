@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { QR_LIMITS } from '@/lib/qr/shared';
+import type { PublicProperty } from '@/lib/qr/public-view';
+import { propertyVocabulary } from '@/lib/property-vocabulary';
 import { TurnstileWidget } from './turnstile';
 import { PUBLIC_COPY } from './copy';
 import {
@@ -18,6 +20,7 @@ import {
  */
 type Props = {
   waitingList: boolean;
+  property?: PublicProperty;
   controllerName: string;
   /** 'on' needs the bot check, 'off' is development only, 'unavailable' shows a notice instead of the form. */
   check: 'on' | 'off' | 'unavailable';
@@ -60,7 +63,8 @@ function todayLocal(): string {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props) {
+export function ApplyForm({ waitingList, property, controllerName, check, siteKey }: Props) {
+  const vocab = propertyVocabulary(property ? { type: property.type as any, customVocabulary: property.customVocabulary } : undefined);
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
@@ -153,8 +157,9 @@ export function ApplyForm({ waitingList, controllerName, check, siteKey }: Props
           value={fields.email} onChange={(e) => set('email', e.target.value)} {...errorProps(errors, 'email')} />
       </Field>
 
-      <Field id="desiredUnit" label={copy.desiredUnit} error={errors.desiredUnit}>
-        <input id="desiredUnit" className={INPUT} maxLength={QR_LIMITS.desiredUnit} placeholder={copy.desiredUnitPlaceholder}
+      <Field id="desiredUnit" label={`Which ${vocab.unitLower} are you looking for?`} error={errors.desiredUnit}>
+        <input id="desiredUnit" className={INPUT} maxLength={QR_LIMITS.desiredUnit}
+          placeholder={vocab.supportsBedSpaces ? 'e.g. 2-bed room, single room' : `e.g. ${vocab.defaultPrefix} 2, ground floor`}
           value={fields.desiredUnit} onChange={(e) => set('desiredUnit', e.target.value)} {...errorProps(errors, 'desiredUnit')} />
       </Field>
 

@@ -87,7 +87,7 @@ export function UnitAllowanceProvider({ children }: { children: ReactNode }) {
                   Your plan covers {formatNumber(blocked?.limit ?? 0)} {blocked?.limit === 1 ? 'unit' : 'units'}, and you have{' '}
                   {formatNumber(blocked?.current ?? 0)}. To add these, update your plan to {formatNumber(blocked?.needed ?? 0)} units.
                 </p>
-                <p>Paying now adds to the time you have left, so you never lose days you already paid for.</p>
+                <p>Growing your plan adds to the time you have left, so you never lose any remaining days.</p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -96,7 +96,7 @@ export function UnitAllowanceProvider({ children }: { children: ReactNode }) {
             <Button asChild>
               <Link href={`/billing?units=${blocked?.needed ?? ''}`} onClick={() => setBlocked(null)}>
                 <Sparkles className="mr-2 h-4 w-4" />
-                Update my plan
+                Grow your plan
               </Link>
             </Button>
           </AlertDialogFooter>

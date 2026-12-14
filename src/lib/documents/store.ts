@@ -9,7 +9,7 @@ import { sanitizeRentPaymentDetails, type RentPaymentDetails } from '@/lib/rent-
 import { LANDLORD_CONTACTS, resolveLandlordContact, type LandlordContact } from '@/lib/landlord-contact';
 
 /**
- * A copy of each document Assetta emails to a tenant, so the tenant can download
+ * A copy of each document Mwine emails to a tenant, so the tenant can download
  * it as a PDF from the link in the email, and it stays the same afterwards.
  *
  * Server-only collection: firestore.rules has no rule for it, so clients cannot

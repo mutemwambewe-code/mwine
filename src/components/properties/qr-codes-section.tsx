@@ -245,7 +245,7 @@ export function QrCodesSection({ property }: { property: Property }) {
                   create or replace codes.
                 </p>
                 <Button asChild size="sm" variant="outline" className="shrink-0">
-                  <Link href="/billing">View plans</Link>
+                  <Link href="/billing">Grow your plan</Link>
                 </Button>
               </div>
             )}
@@ -286,7 +286,7 @@ export function PortfolioUpsell() {
         <p className="font-semibold">Included with Portfolio</p>
         <p className="mt-1 text-sm text-muted-foreground">
           One code for people who want to rent here, and one for residents to report repairs and complaints. Applications and
-          reports arrive in Assetta, ready for you to act on.
+          reports arrive in Mwine, ready for you to act on.
         </p>
       </div>
       <Button asChild className="shrink-0">

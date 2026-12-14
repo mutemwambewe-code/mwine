@@ -114,7 +114,7 @@ export function buildQrPosterPdf(input: QrPosterInput): jsPDF {
   const host = urlHost(url);
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  doc.setProperties({ title: `${QR_TYPE_COPY[type].posterTitle} - ${propertyName}`, creator: 'Assetta' });
+  doc.setProperties({ title: `${QR_TYPE_COPY[type].posterTitle} - ${propertyName}`, creator: 'Mwine' });
 
   // Coloured band with the action.
   doc.setFillColor(theme.band);
@@ -191,7 +191,7 @@ export function buildQrPosterPdf(input: QrPosterInput): jsPDF {
   const logoH = (logoW * WORDMARK_SIZE.height) / WORDMARK_SIZE.width;
   doc.addImage(`data:image/png;base64,${WORDMARK_PNG_BASE64}`, 'PNG', MARGIN, 297 - 10 - logoH, logoW, logoH);
   setFont(doc, 7.5, 'normal', MUTED);
-  doc.text(`What you send goes to the property manager through Assetta. Privacy: ${host}/privacy`, PAGE_W - MARGIN, 297 - 12, {
+  doc.text(`What you send goes to the property manager through Mwine. Privacy: ${host}/privacy`, PAGE_W - MARGIN, 297 - 12, {
     align: 'right',
   });
 

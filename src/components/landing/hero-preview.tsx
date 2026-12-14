@@ -24,7 +24,7 @@ export function HeroPreview() {
   return (
     <div className="relative">
       <figure
-        aria-label="Example of the Assetta dashboard, showing rent collected and tenants in arrears"
+        aria-label="Example of the Mwine dashboard, showing rent collected and tenants in arrears"
         className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_60px_-20px_rgba(0,20,74,0.28)]"
       >
         <div className="flex items-center justify-between border-b border-border bg-muted px-4 py-2.5">

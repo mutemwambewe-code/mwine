@@ -26,7 +26,7 @@ function notFound() {
 }
 
 /**
- * The PDF copy of an invoice or message that Assetta emailed to a tenant. The
+ * The PDF copy of an invoice or message that Mwine emailed to a tenant. The
  * random token in the link is the only key, the same way the email itself is
  * the tenant's copy. Every failure looks the same, so links cannot be probed.
  */

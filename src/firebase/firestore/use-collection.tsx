@@ -59,12 +59,14 @@ export function useCollection<T = any>(
 
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [resolvedQuery, setResolvedQuery] = useState<unknown>(null);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
     if (!memoizedTargetRefOrQuery) {
       setData(null);
       setIsLoading(false);
+      setResolvedQuery(null);
       setError(null);
       return;
     }
@@ -82,6 +84,7 @@ export function useCollection<T = any>(
         }
         setData(results);
         setError(null);
+        setResolvedQuery(memoizedTargetRefOrQuery);
         setIsLoading(false);
       },
       (error: FirestoreError) => {
@@ -98,6 +101,7 @@ export function useCollection<T = any>(
 
         setError(contextualError)
         setData(null)
+        setResolvedQuery(memoizedTargetRefOrQuery)
         setIsLoading(false)
 
         // trigger global error propagation
@@ -110,5 +114,7 @@ export function useCollection<T = any>(
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');
   }
-  return { data, isLoading, error };
+  const effectiveLoading =
+    Boolean(memoizedTargetRefOrQuery) && (isLoading || resolvedQuery !== memoizedTargetRefOrQuery);
+  return { data, isLoading: effectiveLoading, error };
 }

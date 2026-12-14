@@ -1,9 +1,7 @@
 import type { Firestore } from 'firebase-admin/firestore';
+import { calculateNextPeriod } from '@/lib/billing-engine';
 import { parsePlan, toNgwee } from '@/lib/pricing';
 import { billingProfileRef } from '@/lib/usage';
-
-const MONTHLY_DAYS = 30;
-const YEARLY_DAYS = 365;
 
 /**
  * Payment records from before server-side quotes have no plan, and their amount
@@ -82,12 +80,18 @@ export async function activateSubscriptionForPayment(
 
         const userRef = db.collection('users').doc(userId);
         const user = await tx.get(userRef);
+        const userData = user.data();
 
-        // Paying early adds to the time left, so nobody loses days they paid for.
-        const currentEnd = new Date(user.data()?.current_period_end ?? 0);
-        const endDate = currentEnd > now ? currentEnd : new Date(now);
-        endDate.setDate(endDate.getDate() + (plan?.cycle === 'yearly' ? YEARLY_DAYS : MONTHLY_DAYS));
-        const endIso = endDate.toISOString();
+        // Central billing period calculation: carries over remaining trial (>24h) or paid days,
+        // starts from payment time on last trial day / grace period, and uses exact calendar years.
+        const period = calculateNextPeriod({
+            cycle: plan?.cycle ?? 'monthly',
+            now,
+            subscriptionStatus: userData?.subscription_status,
+            currentPeriodEnd: userData?.current_period_end,
+            trialEndDate: userData?.trial_end_date,
+        });
+        const endIso = period.periodEnd.toISOString();
 
         tx.update(paymentRef, {
             status: 'successful',

@@ -18,8 +18,8 @@ export function InstallAppCard() {
         <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
           <Smartphone className="h-5 w-5 text-primary" />
         </div>
-        <CardTitle className="text-xl">Assetta app</CardTitle>
-        <CardDescription>Open Assetta from your home screen, full screen, with your recent records available offline.</CardDescription>
+        <CardTitle className="text-xl">Mwine app</CardTitle>
+        <CardDescription>Open Mwine from your home screen, full screen, with your recent records available offline.</CardDescription>
       </CardHeader>
       <CardContent>
         {install.installed ? (
@@ -30,7 +30,7 @@ export function InstallAppCard() {
         ) : install.canPrompt ? (
           <Button onClick={() => void promptInstall()}>
             <Download className="mr-2 h-4 w-4" />
-            Install Assetta
+            Install Mwine
           </Button>
         ) : install.ios ? (
           showSteps ? (
@@ -42,7 +42,7 @@ export function InstallAppCard() {
           )
         ) : (
           <p className="text-sm text-muted-foreground">
-            Open Assetta in Chrome or Edge on this device, then choose Install from the browser menu.
+            Open Mwine in Chrome or Edge on this device, then choose Install from the browser menu.
           </p>
         )}
       </CardContent>

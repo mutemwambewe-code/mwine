@@ -152,7 +152,7 @@ export function LeaseEndPanel({ tenant }: { tenant: Tenant }) {
         {plan?.choice === 'eviction' && !showChoices && (
           <p className="rounded-lg border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
             An eviction needs written notice and, if the tenant stays on, a court order. Never lock a tenant out or remove their
-            belongings yourself, and take legal advice before you act. Every message you send through Assetta is kept in Message Logs.
+            belongings yourself, and take legal advice before you act. Every message you send through Mwine is kept in Message Logs.
           </p>
         )}
 

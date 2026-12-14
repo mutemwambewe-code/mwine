@@ -3,9 +3,14 @@
  * from resolve.ts (which uses the Admin SDK) so pages and client components can
  * import these types without pulling in server code.
  */
-import type { PropertyUnit, TicketStatus } from '@/lib/types';
+import type { CustomPropertyVocabulary, PropertyUnit, TicketStatus } from '@/lib/types';
 
-export type PublicProperty = { name: string; location: string; type: string };
+export type PublicProperty = {
+  name: string;
+  location: string;
+  type: string;
+  customVocabulary?: CustomPropertyVocabulary;
+};
 
 export type PublicApplyView = {
   type: 'apply';

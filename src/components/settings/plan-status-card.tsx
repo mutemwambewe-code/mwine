@@ -43,9 +43,9 @@ export function PlanStatusCard() {
 
   let icon = <ShieldCheck className="h-6 w-6 text-primary-foreground" />;
   let title = 'No active plan';
-  let line = 'Choose a plan to keep using Assetta.';
+  let line = 'Choose your plan to continue with Mwine.';
   let detail = '';
-  let cta: { label: string; href: string } | null = { label: 'Choose a plan', href: '/billing' };
+  let cta: { label: string; href: string } | null = { label: 'Continue with Mwine', href: '/billing' };
 
   if (subscription.isAdmin) {
     icon = <Crown className="h-6 w-6 text-primary-foreground" />;
@@ -56,13 +56,13 @@ export function PlanStatusCard() {
     title = planName ?? 'Active plan';
     line = renews ? `Renews ${renews}` : 'Active';
     detail = summary?.plan ? `Covers ${formatNumber(summary.plan.units)} unit${summary.plan.units === 1 ? '' : 's'}, billed ${summary.plan.cycle}.` : '';
-    cta = { label: 'Manage plan', href: '/billing' };
+    cta = { label: 'Grow or manage plan', href: '/billing' };
   } else if (subscription.isTrial) {
     icon = <Sparkles className="h-6 w-6 text-primary-foreground" />;
     title = 'Free trial';
     line = subscription.trial_end_date ? `Ends ${formatDocDate(subscription.trial_end_date)}` : 'In progress';
-    detail = 'Choose a plan before it ends to keep your data flowing.';
-    cta = { label: 'Choose a plan', href: '/billing' };
+    detail = 'Ready to make Mwine yours? Choose your plan anytime — remaining trial days carry over.';
+    cta = { label: 'Commit to Mwine', href: '/billing' };
   }
 
   return (

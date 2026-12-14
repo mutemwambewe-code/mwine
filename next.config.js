@@ -10,12 +10,9 @@ const tokenPageHeaders = (referrer) => [
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
 ];
 
-// Kept switched off: public/sw.js is written by hand (offline pages and caching
-// rules for token pages). Enabling this would overwrite it with a generated one.
-const withPWA = require('@ducanh2912/next-pwa').default({
-  dest: 'public',
-  disable: true,
-});
+// public/sw.js is hand-written (offline pages and caching rules for token pages).
+// Do not wrap nextConfig with @ducanh2912/next-pwa: leaving it off avoids overwriting
+// public/sw.js and allows Next.js Turbopack to run without a custom webpack wrapper.
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -24,6 +21,9 @@ const nextConfig = {
   // Load jsPDF with Node's require on the server, so it uses its Node build when
   // generating PDF copies of emails, not the browser build.
   serverExternalPackages: ['jspdf'],
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'date-fns', 'recharts'],
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -70,4 +70,4 @@ const nextConfig = {
   },
 };
 
-module.exports = withPWA(nextConfig);
+module.exports = nextConfig;

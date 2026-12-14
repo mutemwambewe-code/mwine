@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { Check, CheckCircle2, Copy, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { QR_LIMITS, TICKET_KINDS, TICKET_URGENCIES, UNIT_ELSEWHERE, categoriesFor } from '@/lib/qr/shared';
+import type { PublicProperty } from '@/lib/qr/public-view';
+import { propertyVocabulary } from '@/lib/property-vocabulary';
 import type { PropertyUnit, TicketKind, TicketUrgency } from '@/lib/types';
 import { TurnstileWidget } from './turnstile';
 import { PUBLIC_COPY } from './copy';
@@ -20,6 +22,7 @@ import {
  */
 type Props = {
   units: PropertyUnit[] | null;
+  property?: PublicProperty;
   controllerName: string;
   check: 'on' | 'off' | 'unavailable';
   siteKey: string | null;
@@ -61,7 +64,8 @@ const DRAFT_FIELDS = ['kind', 'category', 'urgency', 'unitId', 'unit', 'descript
 const CHOICE =
   'flex cursor-pointer items-start gap-3 rounded-xl border-2 p-4 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring';
 
-export function ReportForm({ units, controllerName, check, siteKey }: Props) {
+export function ReportForm({ units, property, controllerName, check, siteKey }: Props) {
+  const vocab = propertyVocabulary(property ? { type: property.type as any, customVocabulary: property.customVocabulary } : undefined);
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
@@ -193,11 +197,11 @@ export function ReportForm({ units, controllerName, check, siteKey }: Props) {
           </fieldset>
 
           {units ? (
-            <Field id="unitId" label={copy.unit} error={errors.unitId}>
+            <Field id="unitId" label={`Which ${vocab.unitLower} is this about?`} error={errors.unitId}>
               <select id="unitId" className={INPUT} required value={fields.unitId} onChange={(e) => set('unitId', e.target.value)}
                 {...errorProps(errors, 'unitId')}>
                 <option value="" disabled>
-                  {copy.unitPlaceholder}
+                  Select your {vocab.unitLower}
                 </option>
                 {units.map((unit) => (
                   <option key={unit.id} value={unit.id}>
@@ -208,8 +212,8 @@ export function ReportForm({ units, controllerName, check, siteKey }: Props) {
               </select>
             </Field>
           ) : (
-            <Field id="unit" label={copy.unitTyped} error={errors.unit}>
-              <input id="unit" className={INPUT} maxLength={QR_LIMITS.unit} placeholder={copy.unitTypedPlaceholder} value={fields.unit}
+            <Field id="unit" label={`Your ${vocab.unitLower} (if this is inside one)`} error={errors.unit}>
+              <input id="unit" className={INPUT} maxLength={QR_LIMITS.unit} placeholder={`e.g. ${vocab.defaultPrefix} 4, or leave blank`} value={fields.unit}
                 onChange={(e) => set('unit', e.target.value)} {...errorProps(errors, 'unit')} />
             </Field>
           )}

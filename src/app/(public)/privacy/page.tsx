@@ -7,8 +7,8 @@ import { COMPANY, LEGAL_EFFECTIVE_DATE, supplierLine } from '@/lib/legal/company
 // claim compliance, and section numbers refer to that Act unless stated.
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy · Assetta',
-  description: 'How Assetta handles the personal data of landlords, tenants and applicants.',
+  title: 'Privacy Policy · Mwine',
+  description: 'How Mwine handles the personal data of landlords, tenants and applicants.',
 };
 
 const mail = (
@@ -21,14 +21,14 @@ export default function PrivacyPage() {
   return (
     <LegalArticle eyebrow="Privacy" title="Privacy Policy" effective={LEGAL_EFFECTIVE_DATE}>
       <p>
-        Assetta holds personal data in two roles. It is the data controller for its customers&apos; accounts and billing, and a
+        Mwine holds personal data in two roles. It is the data controller for its customers&apos; accounts and billing, and a
         data processor for the tenant and applicant details that landlords keep in it.
-        {COMPANY.odpcRegistration && ` Assetta is registered with the Data Protection Commissioner as ${COMPANY.odpcRegistration}.`}
+        {COMPANY.odpcRegistration && ` Mwine is registered with the Data Protection Commissioner as ${COMPANY.odpcRegistration}.`}
       </p>
 
       <LegalSection title="Who we are">
         <p>
-          Assetta is run by {supplierLine()}
+          Mwine is run by {supplierLine()}
           {COMPANY.address && `, of ${COMPANY.address}`}. You can reach us at {mail}
           {COMPANY.phone && ` or ${COMPANY.phone}`}.{' '}
           {COMPANY.dataProtectionOfficer
@@ -104,7 +104,7 @@ export default function PrivacyPage() {
         />
         <p>
           We never collect sensitive personal data as the Act defines it, such as race, marital status, sex, religion or health.
-          Forms in Assetta do not ask for NRC, passport, payslip or bank details.
+          Forms in Mwine do not ask for NRC, passport, payslip or bank details.
         </p>
       </LegalSection>
 
@@ -136,7 +136,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Storage outside Zambia">
         <p>
-          Assetta&apos;s data is stored in the United States. The Act requires personal data to be stored in Zambia unless section 71
+          Mwine&apos;s data is stored in the United States. The Act requires personal data to be stored in Zambia unless section 71
           allows a transfer, and we store personal data outside Zambia only with your consent
           {COMPANY.transferAuthorisation && ` and under the Data Protection Commissioner's authorisation ${COMPANY.transferAuthorisation}`}.
           Sensitive personal data must stay in Zambia, and we hold none.
@@ -169,7 +169,7 @@ export default function PrivacyPage() {
           ]}
         />
         <p>
-          Assetta makes no decisions about you by automated means alone (s62). Account holders can download their data and ask
+          Mwine makes no decisions about you by automated means alone (s62). Account holders can download their data and ask
           for their account to be deleted under Settings, Your data. Anyone else can write to {mail}; tenants and applicants
           should also contact their landlord. We reply as soon as practicable and within 30 days.
         </p>
@@ -181,29 +181,29 @@ export default function PrivacyPage() {
 
       <LegalSection title="Messages">
         <p>
-          Reminders, invoices and receipts that landlords send through Assetta are service messages about a tenancy. Each email
+          Reminders, invoices and receipts that landlords send through Mwine are service messages about a tenancy. Each email
           says who keeps the tenant&apos;s details and what they can ask for, and a tenant&apos;s first SMS links to this page.
-          Assetta sends no marketing without consent, and every marketing message would carry a way to opt out (Electronic
+          Mwine sends no marketing without consent, and every marketing message would carry a way to opt out (Electronic
           Communications and Transactions Act, 2021, ss64 and 65).
         </p>
         <p>
-          A landlord can also send a message on WhatsApp. Assetta then opens WhatsApp on the landlord&apos;s own phone or computer
-          with the message written, the landlord sends it, and WhatsApp&apos;s own terms apply. Assetta keeps a copy in the
+          A landlord can also send a message on WhatsApp. Mwine then opens WhatsApp on the landlord&apos;s own phone or computer
+          with the message written, the landlord sends it, and WhatsApp&apos;s own terms apply. Mwine keeps a copy in the
           landlord&apos;s message log, marked as opened in WhatsApp, because it cannot see whether the message was sent.
         </p>
       </LegalSection>
 
       <LegalSection title="Children">
         <p>
-          Assetta is for adults. Accounts and forms are for people aged 18 or over, and we do not knowingly hold a child&apos;s
+          Mwine is for adults. Accounts and forms are for people aged 18 or over, and we do not knowingly hold a child&apos;s
           data. The Act requires a parent&apos;s or guardian&apos;s consent for that (s17).
         </p>
       </LegalSection>
 
       <LegalSection title="Device storage">
         <p>
-          Assetta keeps a few items in your browser: your sign-in, display theme, sidebar state, whether you have seen the
-          tutorial, the install suggestion and the feedback prompt, and the plan you were choosing. So that Assetta keeps working
+          Mwine keeps a few items in your browser: your sign-in, display theme, sidebar state, whether you have seen the
+          tutorial, the install suggestion and the feedback prompt, and the plan you were choosing. So that Mwine keeps working
           without a signal, it also keeps a copy of your recent records on your device, and deletes it when you sign out. On a
           shared computer, always sign out.
         </p>

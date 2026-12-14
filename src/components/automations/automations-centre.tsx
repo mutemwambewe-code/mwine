@@ -6,6 +6,7 @@ import { addDays, format, formatDistanceToNow, isSameDay } from 'date-fns';
 import { AlertTriangle, BellRing, CalendarClock, Check, Loader2, Mail, MessageSquare, Receipt, RotateCcw, Sparkles, Sunrise } from 'lucide-react';
 import { getAutomationSettings, saveAutomationSettings } from '@/app/actions/automation';
 import { useMessageLog } from '@/components/communication/message-log-provider';
+import { useProperties } from '@/components/properties/property-provider';
 import { useTenants } from '@/components/tenants/tenant-provider';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -42,7 +43,9 @@ import {
     type AutomationSettings,
 } from '@/lib/automation/settings';
 import { smsParts } from '@/lib/pricing';
+import { formatUnitReference, propertyVocabulary } from '@/lib/property-vocabulary';
 import { lusakaToday } from '@/lib/rent';
+import { tenantInProperty } from '@/lib/units';
 import { cn } from '@/lib/utils';
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -127,6 +130,7 @@ export function AutomationsCentre() {
     const { user } = useUser();
     const { toast } = useToast();
     const { tenants, isInitialized } = useTenants();
+    const { properties } = useProperties();
     const { messageLogs } = useMessageLog();
 
     const [saved, setSaved] = useState<AutomationSettings | null>(null);
@@ -175,7 +179,7 @@ export function AutomationsCentre() {
             setMeta((current) => (current ? { ...current, everSaved: true } : current));
             toast({
                 title: isAnyAutomationOn(response.settings) ? 'Automations saved' : 'Automations switched off',
-                description: isAnyAutomationOn(response.settings) ? `Assetta will check every morning from ${AUTOMATION_RUN_HOUR}:00.` : 'Nothing will be sent automatically.',
+                description: isAnyAutomationOn(response.settings) ? `Mwine will check every morning from ${AUTOMATION_RUN_HOUR}:00.` : 'Nothing will be sent automatically.',
             });
         } catch {
             toast({ variant: 'destructive', title: 'Not saved', description: 'Please check your connection and try again.' });
@@ -197,8 +201,8 @@ export function AutomationsCentre() {
     );
 
     const schedule = useMemo(
-        () => (draft ? upcomingSchedule(tenants, draft, scheduleStart, 14, alreadySent) : []),
-        [draft, tenants, scheduleStart, alreadySent]
+        () => (draft ? upcomingSchedule(tenants, draft, scheduleStart, 14, alreadySent, properties) : []),
+        [draft, tenants, scheduleStart, alreadySent, properties]
     );
 
     const recentActivity = useMemo(() => messageLogs.filter((log) => log.source === 'automation').slice(0, 8), [messageLogs]);
@@ -206,17 +210,22 @@ export function AutomationsCentre() {
 
     const sample = useMemo(() => {
         const tenant = tenants[0];
+        const property = tenant ? properties.find((p) => tenantInProperty(tenant, p)) : properties[0];
+        const unit = String(tenant?.unit ?? '4');
+        const vocab = propertyVocabulary(property);
         const today = lusakaToday();
         return {
             name: tenant?.name ?? 'Chanda Mwila',
-            property: tenant?.property ?? 'Kabulonga Court',
-            unit: String(tenant?.unit ?? '4'),
+            property: tenant?.property ?? property?.name ?? 'Kabulonga Court',
+            unit,
+            unit_type: vocab.unitSingular,
+            unit_ref: formatUnitReference(unit, vocab),
             amount: formatAmount(tenant?.rentAmount ?? 2500),
             due_date: formatLongDate(addDays(today, 3)),
             lease_end_date: formatLongDate(addDays(today, 60)),
             payment_date: formatLongDate(today),
         };
-    }, [tenants]);
+    }, [tenants, properties]);
 
     if (loadError) {
         return (
@@ -247,7 +256,7 @@ export function AutomationsCentre() {
             <div>
                 <h1 className="text-2xl font-bold tracking-tight">Automations</h1>
                 <p className="mt-1 max-w-2xl text-muted-foreground">
-                    Assetta checks every tenant from {AUTOMATION_RUN_HOUR}:00 each morning and sends the right message at the right time. You can still message
+                    Mwine checks every tenant from {AUTOMATION_RUN_HOUR}:00 each morning and sends the right message at the right time. You can still message
                     anyone yourself from <Link href="/communication" className="font-medium text-primary underline-offset-4 hover:underline">Communication</Link>.
                 </p>
             </div>
@@ -256,7 +265,7 @@ export function AutomationsCentre() {
                 <Alert>
                     <AlertTriangle className="h-4 w-4" />
                     <AlertTitle>Scheduled sending is not active yet</AlertTitle>
-                    <AlertDescription>Your settings are saved, and messages will start going out once scheduled sending is switched on for Assetta.</AlertDescription>
+                    <AlertDescription>Your settings are saved, and messages will start going out once scheduled sending is switched on for Mwine.</AlertDescription>
                 </Alert>
             )}
 
@@ -266,7 +275,7 @@ export function AutomationsCentre() {
                         <div className="flex items-start gap-4">
                             <Sparkles className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
                             <div>
-                                <p className="font-semibold">Let Assetta follow up for you</p>
+                                <p className="font-semibold">Let Mwine follow up for you</p>
                                 <p className="text-sm text-muted-foreground">
                                     Reminders {draft.rentReminders.daysBefore} days before rent is due, on the day, and when it is late. Receipts when you log a payment,
                                     renewal notices, and a briefing for you.
@@ -370,8 +379,8 @@ export function AutomationsCentre() {
                         title="Your briefing"
                         description={
                             meta.ownerEmail
-                                ? `An email to ${meta.ownerEmail} whenever Assetta sends messages for you, plus a Monday summary of arrears, leases ending, bills and rental tax.`
-                                : 'Verify your email address to receive a summary of what Assetta sent and what needs your attention.'
+                                ? `An email to ${meta.ownerEmail} whenever Mwine sends messages for you, plus a Monday summary of arrears, leases ending, bills and rental tax.`
+                                : 'Verify your email address to receive a summary of what Mwine sent and what needs your attention.'
                         }
                         enabled={draft.ownerDigest.enabled}
                         onToggle={(enabled) => update((s) => ({ ...s, ownerDigest: { enabled } }))}
@@ -488,7 +497,7 @@ export function AutomationsCentre() {
                                 <Skeleton className="h-32 w-full" />
                             ) : schedule.length === 0 ? (
                                 <p className="py-6 text-center text-sm text-muted-foreground">
-                                    {isAnyAutomationOn(draft) ? 'Nothing is due to be sent in the next 14 days.' : 'Switch on an automation to see what Assetta will send.'}
+                                    {isAnyAutomationOn(draft) ? 'Nothing is due to be sent in the next 14 days.' : 'Switch on an automation to see what Mwine will send.'}
                                 </p>
                             ) : (
                                 <ul className="divide-y">

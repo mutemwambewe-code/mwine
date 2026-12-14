@@ -57,6 +57,13 @@ export const ERASED_COLLECTIONS: Record<string, Finder> = {
   qr_tracking: docsWith('qr_tracking', 'ownerUid'),
   request_alerts: docNamed('request_alerts'),
   landlord_contacts: docNamed('landlord_contacts'),
+  invoice_branding: docNamed('invoice_branding'),
+  sender_id_requests: docNamed('sender_id_requests'),
+  sms_queue: docsWith('sms_queue', 'uid'),
+  team_members: docsWith('team_members', 'ownerUid'),
+  account_audit_logs: docsWith('account_audit_logs', 'ownerUid'),
+  tenant_otps: docsWith('tenant_otps', 'ownerUid'),
+  tenant_sessions: docsWith('tenant_sessions', 'ownerUid'),
 };
 
 /** Payment fields that are personal and not needed for tax records. */

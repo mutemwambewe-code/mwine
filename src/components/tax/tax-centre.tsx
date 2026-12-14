@@ -28,7 +28,6 @@ import {
   ratesNeedReview,
   type MonthlyTax,
 } from '@/lib/zra/rental-tax';
-import { downloadReturnPack } from '@/lib/zra/return-pack';
 
 const FIRST_TAX_YEAR = 2022;
 
@@ -241,7 +240,10 @@ export function TaxCentre() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => downloadReturnPack(month, { name: userProfile?.name ?? '', tpin: savedTpin })}
+                            onClick={async () => {
+                              const { downloadReturnPack } = await import('@/lib/zra/return-pack');
+                              downloadReturnPack(month, { name: userProfile?.name ?? '', tpin: savedTpin });
+                            }}
                           >
                             <Download className="mr-1 h-4 w-4" />
                             Pack
@@ -308,7 +310,7 @@ export function TaxCentre() {
           <DialogHeader>
             <DialogTitle>Record your filed return</DialogTitle>
             <DialogDescription>
-              Assetta cannot submit to ZRA for you. Record this after you have filed on TaxOnline.
+              Mwine cannot submit to ZRA for you. Record this after you have filed on TaxOnline.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

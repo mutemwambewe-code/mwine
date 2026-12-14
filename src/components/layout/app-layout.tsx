@@ -1,16 +1,22 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { Header } from './header';
 import { BrandedLoader } from './branded-loader';
 import { useUser } from '@/firebase';
 import { useSubscription } from '@/hooks/use-subscription';
-import { Tour } from '../tutorial/tour';
-import { LegalConsentPrompt } from '@/components/legal/legal-consent-prompt';
 import { Sidebar } from './sidebar';
 
+const Tour = dynamic(() => import('../tutorial/tour').then((mod) => mod.Tour), { ssr: false });
+const LegalConsentPrompt = dynamic(
+  () => import('@/components/legal/legal-consent-prompt').then((mod) => mod.LegalConsentPrompt),
+  { ssr: false }
+);
+
 const PAGE_TITLES: Record<string, string> = {
+  '/welcome': 'Welcome Setup',
   '/dashboard': 'Dashboard',
   '/properties': 'Property Management',
   '/tenants': 'Tenant Management',
@@ -74,7 +80,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             descendants, such as the hidden inputs Radix adds to selects, radios and
             checkboxes inside forms. Without it they escape this scroll area and
             stretch the page, which then scrolls past the end of the content. */}
-        <main className="relative flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8 animate-in fade-in duration-500">
+        <main className="relative flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8">
           <div className="mx-auto max-w-7xl">
             {children}
           </div>

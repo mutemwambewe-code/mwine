@@ -44,7 +44,7 @@ export const PUBLIC_COPY = {
     message: 'Anything else they should know? (optional)',
     fallbackController: 'the property manager',
     consent: (controller: string) =>
-      `I agree that ${controller} can use these details to consider my application, and that Assetta stores them on their behalf on servers outside Zambia.`,
+      `I agree that ${controller} can use these details to consider my application, and that Mwine stores them on their behalf on servers outside Zambia.`,
     adult: 'I am 18 or older.',
     privacyLink: 'How your details are used',
     submit: 'Send application',
@@ -88,7 +88,7 @@ export const PUBLIC_COPY = {
     country: 'Country code',
     fallbackController: 'the property manager',
     consent: (controller: string) =>
-      `I agree that ${controller} can use these details to deal with this report, and that Assetta stores them on their behalf on servers outside Zambia.`,
+      `I agree that ${controller} can use these details to deal with this report, and that Mwine stores them on their behalf on servers outside Zambia.`,
     adult: 'I am 18 or older.',
     privacyLink: 'How your details are used',
     submit: 'Send report',
@@ -125,6 +125,6 @@ export const PUBLIC_COPY = {
     steps: { open: 'Received', in_progress: 'In progress', resolved: 'Resolved' },
     help: 'Keep this link to check on your report. The property manager updates the status as work goes ahead.',
   },
-  footer: 'Powered by Assetta, property management software.',
+  footer: 'Powered by Mwine, property management software.',
   privacy: 'Privacy',
 } as const;

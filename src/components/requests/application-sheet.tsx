@@ -247,7 +247,7 @@ export function ApplicationSheet({ application, onClose, onSaved, onDeleted }: P
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this application?</AlertDialogTitle>
             <AlertDialogDescription>
-              The applicant&apos;s details are removed from Assetta for good. Applications are deleted automatically 18 months after they arrive.
+              The applicant&apos;s details are removed from Mwine for good. Applications are deleted automatically 18 months after they arrive.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

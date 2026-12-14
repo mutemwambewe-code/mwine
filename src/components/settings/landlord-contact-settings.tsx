@@ -81,7 +81,7 @@ export function LandlordContactSettings() {
           <div className="space-y-1.5">
             <CardTitle className="text-2xl font-bold">How tenants reach you</CardTitle>
             <CardDescription className="text-base">
-              Shown at the foot of every email, invoice and message you send through Assetta. Leave a field blank to use your account details.
+              Shown at the foot of every email, invoice and message you send through Mwine. Leave a field blank to use your account details.
             </CardDescription>
           </div>
         </div>

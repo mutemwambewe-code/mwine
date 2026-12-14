@@ -132,7 +132,7 @@ export async function sendHeldAlerts(
       const { plan, contact } = await decide(deps, doc.id, now, (state, c) => planSummary(state, c, now));
       if (!plan.sms && !plan.email) continue;
       await deliver(deps, doc.id, contact, plan, summarySms(plan.alsoWaiting, hostOf(deps.appUrl)), {
-        subject: `${plan.alsoWaiting} new request${plan.alsoWaiting === 1 ? '' : 's'} waiting in Assetta`,
+        subject: `${plan.alsoWaiting} new request${plan.alsoWaiting === 1 ? '' : 's'} waiting in Mwine`,
         html: summaryEmailHtml(plan.alsoWaiting, deps.appUrl),
       });
       sent++;
@@ -194,10 +194,10 @@ export async function sendTestAlert(deps: AlertDeps, uid: string, channel: 'sms'
   const host = hostOf(deps.appUrl);
   const ok =
     channel === 'sms'
-      ? await deps.sendSms(to, `Assetta: this is a test. Request alerts will come to this number. See ${host}/requests`)
+      ? await deps.sendSms(to, `Mwine: this is a test. Request alerts will come to this number. See ${host}/requests`)
       : await deps.sendEmail({
           to,
-          subject: 'Test: Assetta request alerts',
+          subject: 'Test: Mwine request alerts',
           html: testEmailHtml(deps.appUrl),
         });
   return ok ? 'sent' : 'failed';

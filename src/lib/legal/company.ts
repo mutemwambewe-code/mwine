@@ -1,13 +1,13 @@
 /**
- * The business behind Assetta, shown on /terms, /privacy and the site footer.
+ * The business behind Mwine, shown on /terms, /privacy and the site footer.
  * Section 63 of the Electronic Communications and Transactions Act, 2021
  * requires an online supplier to publish these details. Fill in the blanks
  * before publishing; an empty value is left off the pages.
  */
 export const COMPANY = {
-  tradingName: 'Assetta',
+  tradingName: 'Mwine',
   /** The legal name registered with PACRA. */
-  legalName: '',
+  legalName: 'PropBot Property Managers Limited',
   /** For example "a private company limited by shares". */
   legalStatus: '',
   /** PACRA registration number. */
@@ -38,7 +38,7 @@ export const LEGAL_VERSION = '2026-11-07';
 /** The date shown on both pages. Change it with every edit; raise LEGAL_VERSION too when account holders must accept again. */
 export const LEGAL_EFFECTIVE_DATE = '10 November 2026';
 
-/** "Assetta is run by X, a Y, PACRA number Z" with the blanks left out. */
+/** "Mwine is run by X, a Y, PACRA number Z" with the blanks left out. */
 export function supplierLine(): string {
   const parts = [COMPANY.legalName || COMPANY.tradingName];
   if (COMPANY.legalStatus) parts.push(COMPANY.legalStatus);

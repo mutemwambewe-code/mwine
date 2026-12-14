@@ -27,7 +27,7 @@ export type Tenant = {
   nextDueDate?: string;
   propertyId?: string; // Added propertyId
   balance?: number; // Added balance for improved rent tracking
-  /** When true, Assetta sends this tenant no automated messages. */
+  /** When true, Mwine sends this tenant no automated messages. */
   remindersPaused?: boolean;
   /** When the tenant's first SMS carried the data-rights notice (Data Protection Act, s61(5)). Set by the server. */
   privacyNoticeSentAt?: string;
@@ -53,6 +53,10 @@ export type Payment = {
   method: 'Mobile Money' | 'Bank Transfer' | 'Cash';
   status?: 'pending' | 'completed' | 'failed';
   reference?: string; // Lenco Reference or Manual Ref
+  /** Who recorded this payment, kept for audit history. */
+  recordedByUid?: string;
+  recordedByName?: string;
+  recordedAt?: string;
 };
 
 export type EnrichedPayment = Payment & {
@@ -62,7 +66,30 @@ export type EnrichedPayment = Payment & {
 };
 
 /** One rentable space in a property. See src/lib/units.ts. */
-export type PropertyUnit = { id: string; label: string };
+export type PropertyUnit = {
+  id: string;
+  label: string;
+  /** Optional occupant / bed-space capacity (e.g. 2–4 bed spaces in a boarding house room). Billing still counts one unit per room. */
+  capacity?: number;
+};
+
+export type PropertyType =
+  | 'Boarding House'
+  | 'Apartment Complex'
+  | 'Residential Apartments'
+  | 'House'
+  | 'Office Building'
+  | 'Shopping Complex'
+  | 'Warehouse or Industrial'
+  | 'Commercial Mixed Use'
+  | 'Other';
+
+export type CustomPropertyVocabulary = {
+  unitSingular?: string;
+  unitPlural?: string;
+  occupantSingular?: string;
+  occupantPlural?: string;
+};
 
 export type Property = {
   id: string;
@@ -71,9 +98,11 @@ export type Property = {
   /** How many units the property has. Billing counts this; it equals unitList.length when unitList is set. */
   units: number;
   occupied: number;
-  type: 'Shopping Complex' | 'Boarding House' | 'Residential Apartments' | 'House' | 'Other';
+  type: PropertyType;
   /** The named units. Missing on properties created before units had names. */
   unitList?: PropertyUnit[];
+  /** Optional custom unit & occupant wording when type is 'Other'. */
+  customVocabulary?: CustomPropertyVocabulary;
   /**
    * A phone number shown on this property's Report page for emergencies. Empty or
    * missing means none is shown (the default).
@@ -101,7 +130,7 @@ export type MessageLog = {
   method: 'SMS' | 'WhatsApp' | 'Email';
   direction?: 'incoming' | 'outgoing'; // Add direction
   status?: string; // For delivery reports
-  /** 'automation' when Assetta sent it on the landlord's behalf. */
+  /** 'automation' when Mwine sent it on the landlord's behalf. */
   source?: 'manual' | 'automation';
   /** What prompted an automated message, such as 'before_due'. */
   kind?: string;
@@ -307,17 +336,35 @@ export type SmartInvoiceRecord = {
   receipt?: { rcptNo: number; rcptSign: string; sdcId: string; mrcNo: string; qrCodeUrl: string };
 };
 
+export type UtilityType = 'Water' | 'Electricity' | 'Garbage' | 'Security' | 'Internet' | 'Other';
+
+export type UtilitySplitMethod =
+  | 'landlord'
+  | 'equal_occupied_units'
+  | 'equal_all_units'
+  | 'equal_tenants';
+
 export type UtilityBill = {
   id: string;
   propertyId: string;
   propertyName: string;
-  utilityType: 'Water' | 'Electricity' | 'Garbage' | 'Security' | 'Internet' | 'Other';
+  utilityType: UtilityType;
   billingPeriodStart: string;
   billingPeriodEnd: string;
   amount: number;
   dueDate: string;
   status: 'Paid' | 'Pending' | 'Overdue';
   billUrl?: string;
+  /** Optional meter or utility account number (e.g. ZESCO meter or LWSC account). */
+  meterNumber?: string;
+  previousReading?: number;
+  currentReading?: number;
+  consumption?: number;
+  readingUnit?: 'kWh' | 'm³';
+  /** How this bill is shared across units or tenants in the property. */
+  splitMethod?: UtilitySplitMethod;
+  paidDate?: string;
+  notes?: string;
 };
 
 export interface UserProfile {

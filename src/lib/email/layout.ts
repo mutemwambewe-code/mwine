@@ -30,7 +30,7 @@ export function appUrl(): string {
 }
 
 export function emailLogoUrl(): string {
-  return `${appUrl()}/email/assetta-wordmark.png`;
+  return `${appUrl()}/email/mwine-wordmark.png`;
 }
 
 /** Escapes plain text and turns its lines into paragraphs. */

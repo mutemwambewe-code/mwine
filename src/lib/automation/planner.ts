@@ -2,7 +2,9 @@
 
 import { addDays, parseISO, startOfDay } from 'date-fns';
 import { calculateRentDetails, daysUntil, RENT_GRACE_DAYS } from '@/lib/rent';
-import type { Tenant, UtilityBill } from '@/lib/types';
+import { formatUnitReference, propertyVocabulary } from '@/lib/property-vocabulary';
+import { tenantInProperty } from '@/lib/units';
+import type { Property, Tenant, UtilityBill } from '@/lib/types';
 import { formatAmount, formatLongDate, ymd, type AutomationKind, type AutomationSettings } from './settings';
 
 export type PlannedMessage = {
@@ -16,20 +18,35 @@ export type PlannedMessage = {
 
 type PlannableTenant = Pick<
     Tenant,
-    'id' | 'name' | 'property' | 'unit' | 'rentAmount' | 'leaseStartDate' | 'leaseEndDate' | 'paymentHistory' | 'remindersPaused' | 'leaseEndPlan'
+    'id' | 'name' | 'property' | 'propertyId' | 'unit' | 'rentAmount' | 'leaseStartDate' | 'leaseEndDate' | 'paymentHistory' | 'remindersPaused' | 'leaseEndPlan'
 >;
 
-function baseValues(tenant: PlannableTenant): Record<string, string> {
-    return { name: tenant.name, property: tenant.property, unit: String(tenant.unit ?? '') };
+type PlannableProperty = Pick<Property, 'type' | 'customVocabulary'>;
+
+function baseValues(tenant: PlannableTenant, property?: PlannableProperty): Record<string, string> {
+    const unit = String(tenant.unit ?? '');
+    const vocab = propertyVocabulary(property);
+    return {
+        name: tenant.name,
+        property: tenant.property,
+        unit,
+        unit_type: vocab.unitSingular,
+        unit_ref: formatUnitReference(unit, vocab),
+    };
 }
 
 /** The messages a tenant is due to receive on `today`, if any. */
-export function planTenantMessages(tenant: PlannableTenant, settings: AutomationSettings, today: Date): PlannedMessage[] {
+export function planTenantMessages(
+    tenant: PlannableTenant,
+    settings: AutomationSettings,
+    today: Date,
+    property?: PlannableProperty
+): PlannedMessage[] {
     if (tenant.remindersPaused) return [];
 
     const planned: PlannedMessage[] = [];
     const add = (kind: AutomationKind, key: string, values: Record<string, string>) =>
-        planned.push({ kind, key, tenantId: tenant.id, tenantName: tenant.name, values: { ...baseValues(tenant), ...values } });
+        planned.push({ kind, key, tenantId: tenant.id, tenantName: tenant.name, values: { ...baseValues(tenant, property), ...values } });
 
     const leaseEnd = startOfDay(parseISO(tenant.leaseEndDate));
     const daysToLeaseEnd = Number.isNaN(leaseEnd.getTime()) ? NaN : daysUntil(leaseEnd, today);
@@ -85,7 +102,8 @@ export function upcomingSchedule(
     settings: AutomationSettings,
     today: Date,
     days: number,
-    alreadySent: Set<string> = new Set()
+    alreadySent: Set<string> = new Set(),
+    properties: Pick<Property, 'id' | 'name' | 'type' | 'customVocabulary'>[] = []
 ): ScheduledMessage[] {
     const seen = new Set<string>();
     const schedule: ScheduledMessage[] = [];
@@ -93,7 +111,8 @@ export function upcomingSchedule(
     for (let offset = 0; offset < days; offset++) {
         const date = addDays(today, offset);
         for (const tenant of tenants) {
-            for (const message of planTenantMessages(tenant, settings, date)) {
+            const property = properties.find((p) => tenantInProperty(tenant, p));
+            for (const message of planTenantMessages(tenant, settings, date, property)) {
                 const id = `${tenant.id}|${message.key}`;
                 if (seen.has(id) || alreadySent.has(id)) continue;
                 seen.add(id);

@@ -80,7 +80,7 @@ export function PlanChooser({ userProfile }: { userProfile: UserProfile }) {
       </Card>
 
       <div>
-        <h2 className="text-xl font-bold">Build Your Plan</h2>
+        <h2 className="text-xl font-bold">Choose Your Plan</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Your plan covers the units in your account, plus any you are about to add.
         </p>
@@ -100,11 +100,15 @@ export function PlanChooser({ userProfile }: { userProfile: UserProfile }) {
               />
               {/* Refund and terms information the Electronic Communications and Transactions Act requires before payment (ss63, 66). */}
               <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">
-                By paying you agree to the{' '}
+                By continuing you agree to the{' '}
                 <a href="/terms" target="_blank" rel="noopener" className="font-semibold underline">
                   Terms of Service
+                </a>{' '}
+                and{' '}
+                <a href="/refunds" target="_blank" rel="noopener" className="font-semibold underline">
+                  Refund &amp; Cancellation Policy
                 </a>
-                . Plans do not renew automatically, and you can cancel within 7 days of paying for a full refund.
+                . Plans do not renew automatically.
               </p>
             </>
           )}

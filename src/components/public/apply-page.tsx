@@ -14,7 +14,7 @@ export function ApplyPage({ view, check, siteKey }: Props) {
       <p className="px-1 text-sm leading-relaxed text-muted-foreground">
         {view.waitingList ? copy.waitingListIntro : copy.intro}
       </p>
-      <ApplyForm waitingList={view.waitingList} controllerName={view.controllerName} check={check} siteKey={siteKey} />
+      <ApplyForm waitingList={view.waitingList} property={view.property} controllerName={view.controllerName} check={check} siteKey={siteKey} />
     </div>
   );
 }

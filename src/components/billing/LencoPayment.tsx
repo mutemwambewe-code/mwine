@@ -325,9 +325,9 @@ export function LencoPayment({
                         {status === 'verifying' ? 'Verifying...' : 'Starting...'}
                     </>
                 ) : status === 'pending' ? (
-                    'Re-check Payment'
+                    'Check Confirmation'
                 ) : (
-                    `Pay ${formatKwacha(amount)}`
+                    `Continue with Mwine (${formatKwacha(amount)})`
                 )}
             </Button>
 
@@ -336,7 +336,7 @@ export function LencoPayment({
                     <p className="text-[10px] text-primary flex items-center gap-1 text-center">
                         {!waitedTooLong && <Loader2 className="h-2 w-2 animate-spin" />}
                         {waitedTooLong
-                            ? "No confirmation yet. If you approved the payment, tap Re-check Payment."
+                            ? "No confirmation yet. If you approved the prompt on your phone, tap Check Confirmation."
                             : "Waiting for confirmation from your mobile money provider."}
                     </p>
                     <button

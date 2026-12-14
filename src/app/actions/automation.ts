@@ -3,11 +3,12 @@
 import { differenceInCalendarDays, parseISO, startOfDay } from 'date-fns';
 import { deliverToTenant } from '@/lib/automation/deliver';
 import { composeMessage, formatAmount, formatLongDate, type AutomationSettings } from '@/lib/automation/settings';
+import { formatUnitReference, propertyVocabulary } from '@/lib/property-vocabulary';
 import { claimSend, loadAutomationSettings, storeAutomationSettings, verifiedOwnerEmail } from '@/lib/automation/store';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { lusakaToday } from '@/lib/rent';
 import { getSubscribedUid, verifyIdToken } from '@/lib/server-auth';
-import type { Payment, Tenant } from '@/lib/types';
+import type { Payment, Property, Tenant } from '@/lib/types';
 
 /** Receipts are only sent for recent payments, so logging old history sends nothing. */
 const RECEIPT_WINDOW_DAYS = 14;
@@ -74,10 +75,20 @@ export async function sendPaymentReceipt(idToken: string, tenantId: string, paym
     const claim = await claimSend(db, uid, tenant.id, `receipt:${paymentId}`);
     if (!claim) return { sent: false, message: 'A receipt was already sent for this payment.' };
 
+    let property: Property | undefined;
+    if (tenant.propertyId) {
+        const propSnap = await db.collection('users').doc(uid).collection('properties').doc(tenant.propertyId).get();
+        if (propSnap.exists) property = { ...(propSnap.data() as Property), id: propSnap.id };
+    }
+    const unit = String(tenant.unit ?? '');
+    const vocab = propertyVocabulary(property);
+
     const text = composeMessage(settings, 'payment_receipt', {
         name: tenant.name,
         property: tenant.property,
-        unit: String(tenant.unit ?? ''),
+        unit,
+        unit_type: vocab.unitSingular,
+        unit_ref: formatUnitReference(unit, vocab),
         amount: formatAmount(Number(payment.amount)),
         payment_date: formatLongDate(paidOn),
     });

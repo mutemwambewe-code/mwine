@@ -1,5 +1,5 @@
 ---
-name: Assetta
+name: Mwine
 description: A live control room for a rental portfolio, in navy and signal orange.
 colors:
   navy-ink: "#00144A"
@@ -100,13 +100,13 @@ components:
     size: "48px"
 ---
 
-# Design System: Assetta
+# Design System: Mwine
 
 ## Overview
 
 **Creative North Star: "The Control Room"**
 
-Assetta is where an owner sees the true state of every property at a glance and acts in one move. The interface behaves like a well-run control room: live figures, status always visible, nothing decorative standing between the owner and what needs doing. Calm at rest, decisive when something needs attention.
+Mwine is where an owner sees the true state of every property at a glance and acts in one move. The interface behaves like a well-run control room: live figures, status always visible, nothing decorative standing between the owner and what needs doing. Calm at rest, decisive when something needs attention.
 
 Density is moderate and purposeful. Screens lead with the numbers and states that matter (rent collected, who owes, what goes out next), then the detail beneath. Brand lives in precision: navy ink for structure and authority, one signal orange for the action that matters, and status colours that mean exactly one thing each.
 

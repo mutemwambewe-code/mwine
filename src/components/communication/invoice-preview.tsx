@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Tenant, InvoiceItem } from '@/lib/types';
 import { formatDocDate, formatMoney } from '@/lib/documents/format';
+import { activeInvoiceBranding, type InvoiceBranding } from '@/lib/invoice-branding';
 import {
   hasRentPaymentDetails,
   rentPaymentBlocks,
@@ -18,33 +19,70 @@ interface InvoicePreviewProps {
   notes?: string;
   landlordName: string;
   payment: RentPaymentDetails;
+  branding?: InvoiceBranding | null;
 }
 
-/** Mirrors the invoice email (src/lib/email/invoice-email.ts), so landlords see what tenants get. */
-export function InvoicePreview({ tenant, items, totalAmount, dueDate, notes, landlordName, payment }: InvoicePreviewProps) {
+/** Mirrors the invoice email & PDF, including optional custom branding, so landlords see what tenants get. */
+export function InvoicePreview({
+  tenant,
+  items,
+  totalAmount,
+  dueDate,
+  notes,
+  landlordName,
+  payment,
+  branding,
+}: InvoicePreviewProps) {
+  const brand = activeInvoiceBranding(branding);
+  const accent = brand?.accentColor || '#00144A';
+  const barColor = brand?.accentColor || '#F97420';
+  const senderDisplay = brand?.businessName || landlordName;
   const tenantName = tenant?.name || 'Tenant name';
   const propertyName = tenant?.property || 'Property name';
   const issued = formatDocDate(new Date().toISOString());
   const due = dueDate ? formatDocDate(dueDate.toISOString()) : 'on receipt';
   const blocks = rentPaymentBlocks(payment);
+  const businessLines = brand
+    ? [brand.businessAddress, brand.businessPhone, brand.businessEmail].filter(Boolean)
+    : [];
 
   return (
-    <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-lg">
+    <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-700">
       <div className="p-6 sm:p-8">
-        <Image src="/email/assetta-wordmark.png" alt="Assetta" width={132} height={33} className="h-auto w-[132px]" />
-        <div className="mt-5 h-[3px] w-10 rounded bg-[#F97420]" />
-        <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Invoice number assigned on sending</p>
-        <h3 className="mt-1 text-2xl font-bold tracking-tight text-[#00144A]">Your invoice from {landlordName}</h3>
+        <div className={`flex items-center ${brand?.logoPosition === 'right' ? 'justify-end' : 'justify-start'}`}>
+          {brand?.logoDataUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={brand.logoDataUrl}
+              alt={senderDisplay}
+              className="max-h-12 w-auto max-w-[160px] object-contain"
+            />
+          ) : (
+            <Image src="/email/mwine-wordmark.png" alt="Mwine" width={132} height={33} className="h-auto w-[132px]" />
+          )}
+        </div>
+        <div className="mt-5 h-[3px] w-10 rounded" style={{ backgroundColor: barColor }} />
+        <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+          Invoice number assigned on sending
+        </p>
+        <h3 className="mt-1 text-2xl font-bold tracking-tight" style={{ color: accent }}>
+          Your invoice from {senderDisplay}
+        </h3>
         <p className="text-slate-500">{propertyName}</p>
+        {businessLines.length > 0 && (
+          <p className="mt-1 text-xs text-slate-500">{businessLines.join(' · ')}</p>
+        )}
 
         <p className="mt-6">Hello {tenantName},</p>
         <p className="mt-3">
-          {landlordName} has sent you an invoice for {propertyName}.
+          {senderDisplay} has sent you an invoice for {propertyName}.
         </p>
 
         <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Amount due</p>
-          <p className="mt-0.5 text-3xl font-bold tracking-tight text-[#00144A]">{formatMoney(totalAmount)}</p>
+          <p className="mt-0.5 text-3xl font-bold tracking-tight" style={{ color: accent }}>
+            {formatMoney(totalAmount)}
+          </p>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Due</p>
@@ -73,19 +111,25 @@ export function InvoicePreview({ tenant, items, totalAmount, dueDate, notes, lan
             ))}
             {items.length === 0 && (
               <tr className="border-b border-slate-100">
-                <td className="py-3 italic text-slate-400" colSpan={2}>No items added yet</td>
+                <td className="py-3 italic text-slate-400" colSpan={2}>
+                  No items added yet
+                </td>
               </tr>
             )}
           </tbody>
           <tfoot>
             <tr>
               <td className="pt-4 font-bold text-slate-900">Total due</td>
-              <td className="whitespace-nowrap pt-4 text-right text-base font-bold text-[#00144A]">{formatMoney(totalAmount)}</td>
+              <td className="whitespace-nowrap pt-4 text-right text-base font-bold" style={{ color: accent }}>
+                {formatMoney(totalAmount)}
+              </td>
             </tr>
           </tfoot>
         </table>
 
-        <h4 className="mt-8 font-semibold text-[#00144A]">How to pay</h4>
+        <h4 className="mt-8 font-semibold" style={{ color: accent }}>
+          How to pay
+        </h4>
         {hasRentPaymentDetails(payment) ? (
           <div className="mt-2 space-y-3 text-sm">
             <p>
@@ -93,7 +137,9 @@ export function InvoicePreview({ tenant, items, totalAmount, dueDate, notes, lan
             </p>
             {blocks.map((block) => (
               <div key={block.title}>
-                <p className="font-bold text-[#00144A]">{block.title}</p>
+                <p className="font-bold" style={{ color: accent }}>
+                  {block.title}
+                </p>
                 {block.rows.map((row) => (
                   <p key={row.label}>
                     <span className="inline-block min-w-[130px] text-slate-500">{row.label}</span>
@@ -104,7 +150,8 @@ export function InvoicePreview({ tenant, items, totalAmount, dueDate, notes, lan
             ))}
             {payment.instructions && <p className="whitespace-pre-wrap">{payment.instructions}</p>}
             <p className="text-xs text-slate-500">
-              These payment details come from {landlordName}. Pay only into accounts you recognise. Assetta does not collect or hold rent.
+              These payment details come from {senderDisplay}. Pay only into accounts you recognise. Mwine does not
+              collect or hold rent.
             </p>
           </div>
         ) : (
@@ -119,12 +166,19 @@ export function InvoicePreview({ tenant, items, totalAmount, dueDate, notes, lan
 
         {notes && (
           <>
-            <h4 className="mt-6 font-semibold text-[#00144A]">Notes</h4>
+            <h4 className="mt-6 font-semibold" style={{ color: accent }}>
+              Notes
+            </h4>
             <p className="mt-2 whitespace-pre-wrap text-sm">{notes}</p>
           </>
         )}
 
-        <div className="mt-8 inline-flex items-center rounded-[10px] bg-[#00144A] px-5 py-3 text-sm font-semibold text-white">
+        {brand?.footerText && <p className="mt-6 border-t border-slate-100 pt-3 text-xs text-slate-500">{brand.footerText}</p>}
+
+        <div
+          className="mt-8 inline-flex items-center rounded-[10px] px-5 py-3 text-sm font-semibold text-white"
+          style={{ backgroundColor: accent }}
+        >
           Download PDF copy
         </div>
       </div>

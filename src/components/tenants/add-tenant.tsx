@@ -20,7 +20,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, Plus, Loader2, AlertCircle } from 'lucide-react';
+import { CalendarIcon, Plus, Loader2, AlertCircle, CheckCircle2, Copy, MessageCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { useTenants } from './tenant-provider';
 import { useToast } from '@/hooks/use-toast';
@@ -35,7 +35,10 @@ import { Combobox } from '../ui/combobox';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { UnitPicker, hasNoFreeUnit } from './unit-picker';
 import { occupancyByUnit, propertyUnits, tenantInProperty } from '@/lib/units';
+import { propertyVocabulary } from '@/lib/property-vocabulary';
 import { splitPhone } from '@/lib/requests/shared';
+import { buildTenantPortalSignInUrl, buildTenantWelcomeMessage } from '@/lib/onboarding';
+import { whatsappLink } from '@/lib/whatsapp';
 
 const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -123,6 +126,13 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
   const { toast } = useToast();
   const [isMobile, setIsMobile] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [welcomeInvite, setWelcomeInvite] = useState<{
+    name: string;
+    phone: string;
+    propertyName: string;
+    unitLabel: string;
+    unitSingular: string;
+  } | null>(null);
 
   const controlled = open !== undefined;
   const isDialogOpen = controlled ? open : searchParams.get('dialog') === 'add-tenant';
@@ -230,6 +240,14 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
     try {
       const tenantId = await addTenant(tenantData);
       if (!tenantId) throw new Error('Tenant not saved');
+      const vocabForInvite = propertyVocabulary(selectedProperty);
+      const savedInvite = {
+        name: values.name,
+        phone: tenantData.phone,
+        propertyName: values.property,
+        unitLabel: values.unit,
+        unitSingular: vocabForInvite.unitSingular,
+      };
       toast({
         title: 'Tenant Added!',
         description: `${values.name} has been added to your tenant list.`,
@@ -237,6 +255,7 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
       setDialogOpen(false);
       form.reset();
       onAdded?.(tenantId);
+      setWelcomeInvite(savedInvite);
     } catch {
       toast({ variant: 'destructive', title: 'Tenant not added', description: 'Check your connection and try again.' });
     } finally {
@@ -274,7 +293,22 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
   };
 
 
+  const inviteOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://assetta.site';
+  const inviteMessage = welcomeInvite
+    ? buildTenantWelcomeMessage({
+        tenantName: welcomeInvite.name,
+        propertyName: welcomeInvite.propertyName,
+        unitLabel: welcomeInvite.unitLabel,
+        unitSingular: welcomeInvite.unitSingular,
+        baseOrigin: inviteOrigin,
+        phone: welcomeInvite.phone,
+      })
+    : '';
+  const inviteWhatsappUrl = welcomeInvite ? whatsappLink(welcomeInvite.phone, inviteMessage) : null;
+  const invitePortalUrl = welcomeInvite ? buildTenantPortalSignInUrl(inviteOrigin, welcomeInvite.phone) : '';
+
   return (
+    <>
     <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
         {controlled && !children ? null : children ? (
           <div onClick={() => setDialogOpen(true)}>{children}</div>
@@ -417,7 +451,9 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
                         <AlertCircle className="h-4 w-4" />
                         <AlertTitle>Property Full</AlertTitle>
                         <AlertDescription>
-                            Every unit in {selectedProperty.name} is occupied. Add a unit on the property&apos;s page, or move a tenant out first.
+                            Every {propertyVocabulary(selectedProperty).unitLower} in {selectedProperty.name} is occupied. Add a{' '}
+                            {propertyVocabulary(selectedProperty).unitLower} on the property&apos;s page, or move a{' '}
+                            {propertyVocabulary(selectedProperty).occupantLower} out first.
                         </AlertDescription>
                     </Alert>
                 )}
@@ -428,7 +464,7 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
                     name="unit"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Unit</FormLabel>
+                        <FormLabel>{selectedProperty ? propertyVocabulary(selectedProperty).unitSingular : 'Unit'}</FormLabel>
                         <UnitPicker
                             property={selectedProperty}
                             tenants={tenants}
@@ -448,7 +484,9 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
                     name="rentAmount"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Rent Amount (ZMW)</FormLabel>
+                        <FormLabel>
+                          {selectedProperty ? `${propertyVocabulary(selectedProperty).chargeLabel} (ZMW)` : 'Rent Amount (ZMW)'}
+                        </FormLabel>
                         <FormControl>
                             <Input type="number" inputMode="decimal" placeholder="0.00" {...field} value={field.value || ''} />
                         </FormControl>
@@ -499,5 +537,56 @@ export function AddTenant({ children, asChild, className, open, onOpenChange, pr
         
       </DialogContent>
     </Dialog>
+
+    <Dialog open={welcomeInvite !== null} onOpenChange={(nextOpen) => !nextOpen && setWelcomeInvite(null)}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <div className="mb-1 flex items-center gap-2 text-emerald-600">
+            <CheckCircle2 className="h-5 w-5" />
+            <span className="text-xs font-bold uppercase tracking-wider">Ready for onboarding</span>
+          </div>
+          <DialogTitle>Invite {welcomeInvite?.name.split(' ')[0]} to the Tenant Portal</DialogTitle>
+          <DialogDescription>
+            Send a direct sign-in link so {welcomeInvite?.name} can view their rent balance, your official payment
+            details, receipts, and request repairs with their phone number — no password required.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
+          {inviteMessage}
+        </div>
+        <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {inviteWhatsappUrl && (
+              <Button asChild>
+                <a
+                  href={inviteWhatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setWelcomeInvite(null)}
+                >
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  Send via WhatsApp
+                </a>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard.writeText(invitePortalUrl);
+                toast({ title: 'Portal sign-in link copied' });
+              }}
+            >
+              <Copy className="mr-2 h-4 w-4" />
+              Copy Link
+            </Button>
+          </div>
+          <Button type="button" variant="ghost" onClick={() => setWelcomeInvite(null)}>
+            Done
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

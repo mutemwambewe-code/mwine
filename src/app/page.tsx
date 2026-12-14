@@ -5,9 +5,9 @@ import { LandingPage } from '@/components/landing/landing-page';
 import { PLATFORM_FEE } from '@/lib/pricing';
 
 
-const TITLE = 'Mwine | The flagship platform for Zambian property portfolios';
+const TITLE = 'Mwine | Ownership. Intelligence. Control.';
 const DESCRIPTION =
-  'Every unit, every tenant and every kwacha in one precise view. See who owes rent, remind them all at once, and run your portfolio to a higher standard.';
+  'A property management platform built in Zambia, for owners. Track rent, automate SMS and email reminders, send branded invoices, and stay in control.';
 
 export const metadata: Metadata = {
   title: TITLE,

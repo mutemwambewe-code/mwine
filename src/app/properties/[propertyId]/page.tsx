@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import Image from 'next/image';
-import { ArrowLeft, Building, MapPin, Users, Tag, Edit, Trash2, ReceiptText, MoreHorizontal, Plus } from 'lucide-react';
+import { ArrowLeft, Building, MapPin, Users, Tag, Edit, Trash2, ReceiptText, MoreHorizontal, Plus, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
@@ -37,6 +37,9 @@ import { UnitManager } from '@/components/properties/unit-manager';
 import { QrCodesSection } from '@/components/properties/qr-codes-section';
 import { TenantStatus } from '@/components/tenants/tenant-status';
 import { occupancyByUnit, propertyUnits, tenantInProperty } from '@/lib/units';
+import { propertyVocabulary, unitCountLabel } from '@/lib/property-vocabulary';
+import { calculateUtilitySplit, defaultReadingUnit, summarizeUtilities } from '@/lib/utilities';
+import { formatKwacha } from '@/lib/pricing';
 
 const utilityStatusStyles = {
   Paid: 'success',
@@ -50,7 +53,7 @@ function PropertyDetailPage({}) {
   const router = useRouter();
   const { tenants } = useTenants();
   const { properties, deleteProperty } = useProperties();
-  const { utilityBills, deleteUtilityBill } = useUtility();
+  const { utilityBills, deleteUtilityBill, markUtilityBillPaid } = useUtility();
   const { toast } = useToast();
   
   const propertyId = params.propertyId as string;
@@ -75,13 +78,17 @@ function PropertyDetailPage({}) {
     );
   }
 
+  const vocab = propertyVocabulary(property);
   const tenantsInProperty = tenants.filter((t) => tenantInProperty(t, property));
   // With named units, occupancy counts units with someone in them, so two tenants
   // sharing a boarding-house room count once.
   const namedUnits = propertyUnits(property);
   const occupiedUnits = namedUnits ? occupancyByUnit(property, tenants).size : tenantsInProperty.length;
   const occupancyRate = property.units > 0 ? Math.min(100, (occupiedUnits / property.units) * 100) : 0;
-  const billsForProperty = utilityBills.filter(b => b.propertyId === property.id).slice(0, 5); // show recent 5
+  const totalBedSpaces = namedUnits?.reduce((sum, u) => sum + (u.capacity ?? 0), 0) ?? 0;
+  const allPropertyBills = utilityBills.filter(b => b.propertyId === property.id);
+  const propertyUtilitySummary = summarizeUtilities(allPropertyBills);
+  const billsForProperty = allPropertyBills.slice(0, 5); // show recent 5
 
   const handleRowClick = (tenantId: string) => {
     router.push(`/tenants/${tenantId}`);
@@ -169,8 +176,13 @@ function PropertyDetailPage({}) {
                 <div className="flex items-center gap-4 p-4 border rounded-lg">
                     <Users className="h-8 w-8 text-muted-foreground" />
                     <div>
-                        <p className="text-sm text-muted-foreground">Occupancy</p>
+                        <p className="text-sm text-muted-foreground">{vocab.unitPlural} occupied</p>
                         <p className="text-xl font-bold">{occupiedUnits} / {property.units}</p>
+                        {vocab.supportsBedSpaces && totalBedSpaces > 0 && (
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {tenantsInProperty.length} / {totalBedSpaces} {vocab.capacityPlural}
+                          </p>
+                        )}
                     </div>
                 </div>
                  <div className="flex flex-col justify-center gap-2 p-4 border rounded-lg md:col-span-2">
@@ -191,9 +203,9 @@ function PropertyDetailPage({}) {
             <CardHeader>
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                  <CardTitle>Tenants</CardTitle>
+                  <CardTitle>{vocab.occupantPlural}</CardTitle>
                   <CardDescription>
-                    A list of all tenants in {property.name}.
+                    All {vocab.occupantPluralLower} across {unitCountLabel(vocab, property.units)} in {property.name}.
                   </CardDescription>
                 </div>
                 <AddTenant />
@@ -205,11 +217,11 @@ function PropertyDetailPage({}) {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Tenant</TableHead>
-                          <TableHead className="hidden sm:table-cell">Unit</TableHead>
-                          <TableHead>Rent Status</TableHead>
+                          <TableHead>{vocab.occupantSingular}</TableHead>
+                          <TableHead className="hidden sm:table-cell">{vocab.unitSingular}</TableHead>
+                          <TableHead>Status</TableHead>
                           <TableHead className="hidden md:table-cell">Contact</TableHead>
-                          <TableHead className='text-right'>Rent</TableHead>
+                          <TableHead className='text-right'>{vocab.chargeLabel}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -239,8 +251,8 @@ function PropertyDetailPage({}) {
                 </div>
               ) : (
                 <div className="text-center py-16 border-2 border-dashed rounded-lg">
-                    <h2 className="text-xl font-semibold">No Tenants in this Property</h2>
-                    <p className="text-muted-foreground mt-2">Add a tenant to see them listed here.</p>
+                    <h2 className="text-xl font-semibold">No {vocab.occupantPlural} in this Property</h2>
+                    <p className="text-muted-foreground mt-2">Add a {vocab.occupantLower} to see them listed here.</p>
                 </div>
               )}
             </CardContent>
@@ -251,7 +263,9 @@ function PropertyDetailPage({}) {
                 <div>
                   <CardTitle>Utility Bills</CardTitle>
                   <CardDescription>
-                    Recent utility bills for {property.name}.
+                    {allPropertyBills.length > 0
+                      ? `${formatKwacha(propertyUtilitySummary.overdueTotal + propertyUtilitySummary.pendingTotal)} unpaid · ${formatKwacha(propertyUtilitySummary.paidTotal)} settled across ${allPropertyBills.length} bill${allPropertyBills.length === 1 ? '' : 's'}.`
+                      : `Recent utility bills for ${property.name}.`}
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
@@ -274,18 +288,37 @@ function PropertyDetailPage({}) {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Type</TableHead>
-                          <TableHead>Period</TableHead>
+                          <TableHead>Period &amp; Usage</TableHead>
+                          <TableHead className="hidden md:table-cell">Cost Split</TableHead>
                           <TableHead>Amount</TableHead>
                           <TableHead>Status</TableHead>
                            <TableHead className='text-right'></TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {billsForProperty.map((bill) => (
+                        {billsForProperty.map((bill) => {
+                          const split = calculateUtilitySplit(bill, property, tenants);
+                          const unit = bill.readingUnit ?? defaultReadingUnit(bill.utilityType);
+                          return (
                           <TableRow key={bill.id}>
-                            <TableCell className="font-medium">{bill.utilityType}</TableCell>
-                            <TableCell>{format(new Date(bill.billingPeriodEnd), 'MMM yyyy')}</TableCell>
-                            <TableCell>ZMW {bill.amount.toLocaleString()}</TableCell>
+                            <TableCell>
+                              <div className="font-medium">{bill.utilityType}</div>
+                              {bill.meterNumber && (
+                                <div className="text-xs text-muted-foreground">Meter {bill.meterNumber}</div>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <div>{format(new Date(bill.billingPeriodEnd), 'MMM yyyy')}</div>
+                              {typeof bill.consumption === 'number' && (
+                                <div className="text-xs text-muted-foreground">
+                                  {bill.consumption.toLocaleString('en-US')}{unit ? ` ${unit}` : ''}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
+                              {split.label}
+                            </TableCell>
+                            <TableCell className="font-medium">{formatKwacha(bill.amount)}</TableCell>
                             <TableCell>
                                 <Badge variant={utilityStatusStyles[bill.status]} className="text-xs">
                                     {bill.status}
@@ -295,7 +328,13 @@ function PropertyDetailPage({}) {
                                 <AlertDialog>
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal /></Button></DropdownMenuTrigger>
-                                        <DropdownMenuContent>
+                                        <DropdownMenuContent align="end">
+                                            {bill.status !== 'Paid' && (
+                                              <DropdownMenuItem onSelect={() => void markUtilityBillPaid(bill)}>
+                                                <CheckCircle2 className="mr-2 h-4 w-4" />
+                                                Mark as Paid
+                                              </DropdownMenuItem>
+                                            )}
                                             <EditUtilityBill bill={bill}><DropdownMenuItem onSelect={e => e.preventDefault()}>Edit</DropdownMenuItem></EditUtilityBill>
                                             <DropdownMenuSeparator/>
                                             <AlertDialogTrigger asChild><DropdownMenuItem className='text-destructive' onSelect={e => e.preventDefault()}>Delete</DropdownMenuItem></AlertDialogTrigger>
@@ -318,7 +357,8 @@ function PropertyDetailPage({}) {
                                 </AlertDialog>
                             </TableCell>
                           </TableRow>
-                        ))}
+                          );
+                        })}
                       </TableBody>
                     </Table>
                 </div>

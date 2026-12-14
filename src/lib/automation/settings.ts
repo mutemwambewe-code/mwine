@@ -33,13 +33,13 @@ export type AutomationSettings = {
 };
 
 export const DEFAULT_TEMPLATES: Record<AutomationKind, string> = {
-    before_due: 'Hi {{name}}, a reminder that your rent of K{{amount}} for {{property}}, Unit {{unit}} is due on {{due_date}}. Thank you.',
+    before_due: 'Hi {{name}}, a reminder that your rent of K{{amount}} for {{property}}, {{unit_ref}} is due on {{due_date}}. Thank you.',
     due_today:
-        'Hi {{name}}, your rent of K{{amount}} for {{property}}, Unit {{unit}} is due today. If you have already paid, thank you, and please ignore this message.',
+        'Hi {{name}}, your rent of K{{amount}} for {{property}}, {{unit_ref}} is due today. If you have already paid, thank you, and please ignore this message.',
     overdue:
-        'Hi {{name}}, your rent balance of K{{amount}} for {{property}}, Unit {{unit}} has been due since {{due_date}}. Please pay as soon as you can, or contact us to agree a payment date.',
-    lease_ending: 'Hi {{name}}, your lease for {{property}}, Unit {{unit}} ends on {{lease_end_date}}. Please contact us to discuss renewing it.',
-    payment_receipt: 'Hi {{name}}, we have received your payment of K{{amount}} on {{payment_date}} for {{property}}, Unit {{unit}}. Thank you.',
+        'Hi {{name}}, your rent balance of K{{amount}} for {{property}}, {{unit_ref}} has been due since {{due_date}}. Please pay as soon as you can, or contact us to agree a payment date.',
+    lease_ending: 'Hi {{name}}, your lease for {{property}}, {{unit_ref}} ends on {{lease_end_date}}. Please contact us to discuss renewing it.',
+    payment_receipt: 'Hi {{name}}, we have received your payment of K{{amount}} on {{payment_date}} for {{property}}, {{unit_ref}}. Thank you.',
 };
 
 export const KIND_LABELS: Record<AutomationKind, string> = {
@@ -60,11 +60,11 @@ export const EMAIL_SUBJECTS: Record<AutomationKind, string> = {
 
 /** The placeholders each message can use. */
 export const KIND_PLACEHOLDERS: Record<AutomationKind, string[]> = {
-    before_due: ['name', 'amount', 'due_date', 'property', 'unit'],
-    due_today: ['name', 'amount', 'due_date', 'property', 'unit'],
-    overdue: ['name', 'amount', 'due_date', 'property', 'unit'],
-    lease_ending: ['name', 'lease_end_date', 'property', 'unit'],
-    payment_receipt: ['name', 'amount', 'payment_date', 'property', 'unit'],
+    before_due: ['name', 'amount', 'due_date', 'property', 'unit', 'unit_ref'],
+    due_today: ['name', 'amount', 'due_date', 'property', 'unit', 'unit_ref'],
+    overdue: ['name', 'amount', 'due_date', 'property', 'unit', 'unit_ref'],
+    lease_ending: ['name', 'lease_end_date', 'property', 'unit', 'unit_ref'],
+    payment_receipt: ['name', 'amount', 'payment_date', 'property', 'unit', 'unit_ref'],
 };
 
 /** Nothing runs until the landlord switches it on. */
@@ -147,7 +147,11 @@ export function renderTemplate(template: string, values: Record<string, string>)
 
 /** The final text a tenant receives: the filled template plus the signature. */
 export function composeMessage(settings: AutomationSettings, kind: AutomationKind, values: Record<string, string>): string {
-    const body = renderTemplate(settings.templates[kind], values);
+    const resolved =
+        !('unit_ref' in values) && values.unit
+            ? { ...values, unit_ref: `Unit ${values.unit}` }
+            : values;
+    const body = renderTemplate(settings.templates[kind], resolved);
     return settings.signature ? `${body}\n${settings.signature}` : body;
 }
 

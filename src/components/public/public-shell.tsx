@@ -13,7 +13,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between px-4">
           {/* A plain 8 KB image, so the header costs no script on a slow connection. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/email/assetta-wordmark.png" alt="Mwine" width={104} height={26} className="h-[26px] w-auto" />
+          <img src="/email/mwine-wordmark.png" alt="Mwine" width={104} height={26} className="h-[26px] w-auto" />
           <span className="text-xs font-semibold tracking-wide text-muted-foreground">assetta.site</span>
         </div>
       </header>

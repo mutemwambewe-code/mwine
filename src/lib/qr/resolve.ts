@@ -14,6 +14,7 @@ import { acceptsSubmissions } from '@/lib/qr/access';
 import { QR_CODES, QR_TRACKING } from '@/lib/qr/collections';
 import { TICKET_STATUSES, isPublicToken } from '@/lib/qr/shared';
 import { occupiedUnitCount, propertyUnits } from '@/lib/units';
+import { cleanCustomVocabulary } from '@/lib/property-vocabulary';
 import type { PublicProperty, PublicQrView, PublicTrackingView } from '@/lib/qr/public-view';
 import type { Property, QrCodeType, Tenant, TicketStatus } from '@/lib/types';
 
@@ -36,10 +37,12 @@ function publicText(value: unknown, max = 120): string {
 }
 
 function publicProperty(property: Property): PublicProperty {
+  const customVocabulary = cleanCustomVocabulary(property.customVocabulary);
   return {
     name: publicText(property.name) || 'This property',
     location: publicText(property.location),
     type: publicText(property.type, 40),
+    ...(customVocabulary ? { customVocabulary } : {}),
   };
 }
 

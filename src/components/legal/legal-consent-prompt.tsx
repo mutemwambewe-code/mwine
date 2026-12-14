@@ -73,7 +73,7 @@ export function LegalConsentPrompt() {
             <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-foreground underline">
               Privacy Policy
             </a>
-            , and consent to my details being stored by Assetta&apos;s providers outside Zambia. I can withdraw my consent at any time.
+            , and consent to my details being stored by Mwine&apos;s providers outside Zambia. I can withdraw my consent at any time.
           </label>
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}

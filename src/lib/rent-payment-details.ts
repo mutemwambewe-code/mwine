@@ -1,6 +1,6 @@
 /**
  * How tenants pay rent: the landlord's own mobile money and bank details, shown
- * on every invoice. Assetta never holds this money. It stands in until tenants
+ * on every invoice. Mwine never holds this money. It stands in until tenants
  * can pay rent inside the app.
  *
  * Stored on the landlord's profile as `rent_payment_details`. The landlord edits

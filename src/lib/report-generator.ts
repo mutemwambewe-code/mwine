@@ -37,7 +37,7 @@ const addHeader = (doc: jsPDFType, title: string) => {
   doc.setFontSize(20);
   doc.setTextColor(40);
   doc.setFont('helvetica', 'bold');
-  doc.text('Assetta', 14, 22);
+  doc.text('Mwine', 14, 22);
   
   doc.setFontSize(14);
   doc.setFont('helvetica', 'normal');
@@ -143,7 +143,7 @@ export const generateTenantListPDF = (tenants: Tenant[]) => {
   const pageCount = (doc as any).internal.getNumberOfPages();
   addFooter(doc, pageCount);
   
-  const filename = `Assetta_Tenant_List_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
+  const filename = `Mwine_Tenant_List_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
   saveOrOpenPDF(doc, filename);
 };
 
@@ -161,8 +161,8 @@ export const generateTenantListExcel = (tenants: Tenant[]) => {
       'Lease End': t.leaseEndDate,
     }));
     
-  const workbook = createStyledExcelSheet(data, 'Assetta Tenant List', 'Tenants');
-  XLSX.writeFile(workbook, `Assetta_Tenant_List_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+  const workbook = createStyledExcelSheet(data, 'Mwine Tenant List', 'Tenants');
+  XLSX.writeFile(workbook, `Mwine_Tenant_List_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
 };
 
 export const generatePaymentHistoryPDF = (payments: EnrichedPayment[]) => {
@@ -209,7 +209,7 @@ export const generatePaymentHistoryPDF = (payments: EnrichedPayment[]) => {
     const pageCount = (doc as any).internal.getNumberOfPages();
     addFooter(doc, pageCount);
     
-    const filename = `Assetta_Payment_History_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
+    const filename = `Mwine_Payment_History_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
     saveOrOpenPDF(doc, filename);
 };
 
@@ -224,8 +224,8 @@ export const generatePaymentHistoryExcel = (payments: EnrichedPayment[]) => {
             'Method': p.method,
         }));
         
-    const workbook = createStyledExcelSheet(data, 'Assetta Payment History', 'Payment History');
-    XLSX.writeFile(workbook, `Assetta_Payment_History_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    const workbook = createStyledExcelSheet(data, 'Mwine Payment History', 'Payment History');
+    XLSX.writeFile(workbook, `Mwine_Payment_History_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
 };
 
 type SummaryReportData = {
@@ -275,7 +275,7 @@ export const generateSummaryReportExcel = (reportData: SummaryReportData) => {
     autoSizeColumns(paymentMethodSheet, paymentMethodData);
     XLSX.utils.book_append_sheet(workbook, paymentMethodSheet, 'Payment Methods');
 
-    XLSX.writeFile(workbook, `Assetta_Summary_Report_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    XLSX.writeFile(workbook, `Mwine_Summary_Report_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
 };
 
 export const generateSummaryReportPDF = (reportData: SummaryReportData) => {
@@ -332,6 +332,6 @@ export const generateSummaryReportPDF = (reportData: SummaryReportData) => {
     const pageCount = (doc as any).internal.getNumberOfPages();
     addFooter(doc, pageCount);
     
-    const filename = `Assetta_Summary_Report_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
+    const filename = `Mwine_Summary_Report_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
     saveOrOpenPDF(doc, filename);
   };

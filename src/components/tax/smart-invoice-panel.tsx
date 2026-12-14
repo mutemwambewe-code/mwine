@@ -106,7 +106,7 @@ export function SmartInvoicePanel() {
         <CardHeader>
           <CardTitle>ZRA Smart Invoice</CardTitle>
           <CardDescription>
-            Issue fiscal invoices for your rent directly from Assetta. This connection is being prepared with ZRA and is not
+            Issue fiscal invoices for your rent directly from Mwine. This connection is being prepared with ZRA and is not
             available yet. Until then, issue your invoices from ZRA&apos;s Smart Invoice app or portal.
           </CardDescription>
         </CardHeader>

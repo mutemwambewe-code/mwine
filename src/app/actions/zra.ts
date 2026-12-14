@@ -128,7 +128,7 @@ export async function connectSmartInvoice(
     tx.set(claimRef, { uid, claimedAt: new Date().toISOString() });
     return true;
   });
-  if (!claimed) return { success: false, message: 'This device is linked to another Assetta account.' };
+  if (!claimed) return { success: false, message: 'This device is linked to another Mwine account.' };
 
   const response = await vsdcPost<{ info?: Record<string, string> } & Record<string, string>>(
     '/initializer/selectInitInfo',

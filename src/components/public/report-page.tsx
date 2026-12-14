@@ -12,7 +12,7 @@ export function ReportPage({ view, check, siteKey }: Props) {
       <PropertyHeading eyebrow={PUBLIC_COPY.report.eyebrow} property={view.property} />
       <p className="px-1 text-sm leading-relaxed text-muted-foreground">{PUBLIC_COPY.report.intro}</p>
       <EmergencyNotice phone={view.emergencyPhone} />
-      <ReportForm units={view.units} controllerName={view.controllerName} check={check} siteKey={siteKey} />
+      <ReportForm units={view.units} property={view.property} controllerName={view.controllerName} check={check} siteKey={siteKey} />
     </div>
   );
 }
