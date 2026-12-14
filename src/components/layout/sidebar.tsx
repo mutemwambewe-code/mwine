@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { CreditCard } from 'lucide-react';
@@ -13,6 +13,7 @@ import { RequestCountBadge } from '@/components/requests/request-count-badge';
 
 export function Sidebar() {
     const pathname = usePathname();
+    const router = useRouter();
 
     return (
         <aside className="fixed inset-y-0 left-0 z-40 hidden w-20 h-screen h-dvh flex-col border-r bg-sidebar text-sidebar-foreground sm:flex transition-all duration-300 select-none">
@@ -24,7 +25,7 @@ export function Sidebar() {
                             className="group flex h-14 w-14 items-center justify-center gap-2 rounded-2xl bg-primary/5 hover:bg-primary/10 transition-all duration-500 hover:scale-105"
                         >
                             <AppLogo className="h-10 w-10 text-primary drop-shadow-sm" />
-                            <span className="sr-only">Assetta</span>
+                            <span className="sr-only">Mwine</span>
                         </Link>
                     </div>
 
@@ -38,9 +39,11 @@ export function Sidebar() {
                                         <TooltipTrigger asChild>
                                             <Link
                                                 href={href}
+                                                prefetch={false}
+                                                onMouseEnter={() => router.prefetch(href)}
                                                 data-tour={href.slice(1)}
                                                 className={cn(
-                                                    'relative flex h-12 w-12 items-center justify-center rounded-xl transition-all duration-300 group shrink-0',
+                                                    'relative flex h-12 w-12 items-center justify-center rounded-xl transition-colors duration-150 group shrink-0',
                                                     isActive
                                                         ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-105'
                                                         : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
@@ -68,8 +71,10 @@ export function Sidebar() {
                             <TooltipTrigger asChild>
                                 <Link
                                     href="/billing"
+                                    prefetch={false}
+                                    onMouseEnter={() => router.prefetch('/billing')}
                                     className={cn(
-                                        'flex h-12 w-12 items-center justify-center rounded-xl transition-all duration-300 group shrink-0',
+                                        'flex h-12 w-12 items-center justify-center rounded-xl transition-colors duration-150 group shrink-0',
                                         pathname.startsWith('/billing')
                                             ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-105'
                                             : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
@@ -87,8 +92,10 @@ export function Sidebar() {
                             <TooltipTrigger asChild>
                                 <Link
                                     href={settingsLink.href}
+                                    prefetch={false}
+                                    onMouseEnter={() => router.prefetch(settingsLink.href)}
                                     className={cn(
-                                        'flex h-12 w-12 items-center justify-center rounded-xl transition-all duration-300 group shrink-0',
+                                        'flex h-12 w-12 items-center justify-center rounded-xl transition-colors duration-150 group shrink-0',
                                         pathname.startsWith(settingsLink.href)
                                             ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-105'
                                             : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'

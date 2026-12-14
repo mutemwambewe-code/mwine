@@ -1,6 +1,5 @@
 'use client';
 
-import { AddTenant } from '@/components/tenants/add-tenant';
 import { OverviewCards } from '@/components/dashboard/overview-cards';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, Receipt } from 'lucide-react';
@@ -10,9 +9,17 @@ import { useProperties } from '../properties/property-provider';
 import { useTenants } from '../tenants/tenant-provider';
 import dynamic from 'next/dynamic';
 import { Skeleton } from '../ui/skeleton';
-import { RentStatusChart } from './rent-status-chart';
 import { useUtility } from '../utilities/utility-provider';
 import { GettingStarted } from '../tutorial/getting-started';
+import { TrialCheckinBanner } from '../feedback/trial-checkin-banner';
+
+const RentStatusChart = dynamic(
+  () => import('./rent-status-chart').then((mod) => mod.RentStatusChart),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[400px]" />,
+  }
+);
 
 const TenantActivity = dynamic(
   () => import('@/components/dashboard/tenant-activity'),
@@ -39,23 +46,28 @@ export default function DashboardPage({ title }: { title?: string }) {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-            <AddEntityButton disabled={!isReady} />
+            <div data-tour="add-property">
+              <AddEntityButton disabled={!isReady} />
+            </div>
             <Link href="/communication" passHref>
-                <Button variant="outline" disabled={!isReady} className="flex-1 sm:flex-none">
+                <Button variant="outline" disabled={!isReady} className="flex-1 sm:flex-none" data-tour="send-message">
                     <MessageSquare className="mr-2 h-4 w-4" /> Send Message
                 </Button>
             </Link>
             <Link href="/tenants" passHref>
-                <Button disabled={!isReady} className="flex-1 sm:flex-none">
+                <Button disabled={!isReady} className="flex-1 sm:flex-none" data-tour="record-payment">
                     <Receipt className="mr-2 h-4 w-4" /> Record Payment
                 </Button>
             </Link>
         </div>
       </div>
       
+      <TrialCheckinBanner />
       <GettingStarted />
 
-      <OverviewCards />
+      <div data-tour="dashboard-overview">
+        <OverviewCards />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <div className="lg:col-span-3">

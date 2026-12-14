@@ -14,6 +14,7 @@ import {
   type StoredDocument,
 } from '@/lib/documents/store';
 import { invoiceEmailHtml } from '@/lib/email/invoice-email';
+import { activeInvoiceBranding, sanitizeInvoiceBranding } from '@/lib/invoice-branding';
 import type { InvoiceDocument } from '@/lib/pdf/documents';
 import { invoiceNumber } from '@/lib/rent-payment-details';
 
@@ -54,7 +55,7 @@ function toSavedInvoice(id: string, data: Record<string, any>): SavedInvoice {
  * Confirms the caller has an active subscription, that every address is the one
  * on file for that invoice's tenant in the caller's own account, and that every
  * invoice is saved in that account. Without this, these actions could send email
- * from Assetta to any address. Returns the saved invoices, which are used instead
+ * from Mwine to any address. Returns the saved invoices, which are used instead
  * of the copies the browser sent, so the email always matches the record.
  */
 async function authoriseRecipients(
@@ -103,6 +104,10 @@ async function prepareEmails(
   identity: LandlordIdentity,
   entries: { invoice: SavedInvoice; tenantEmail: string; customSubject?: string }[]
 ): Promise<EmailMessage[]> {
+  const db = getAdminDb();
+  const brandSnap = await db.collection('invoice_branding').doc(uid).get();
+  const branding = brandSnap.exists ? activeInvoiceBranding(sanitizeInvoiceBranding(brandSnap.data())) : null;
+
   const createdAt = new Date().toISOString();
   const documents = entries.map((entry) => {
     const data: InvoiceDocument = {
@@ -111,13 +116,14 @@ async function prepareEmails(
       landlordName: identity.name,
       payment: identity.payment,
       contact: identity.contact,
+      ...(branding ? { branding } : {}),
     };
     const record: StoredDocument = { uid, kind: 'invoice', createdAt, data };
     return { token: newDocumentToken(), record, data };
   });
 
   // Without the saved copy the link would not work, so the email goes without it.
-  const saved = await saveDocuments(getAdminDb(), documents.map(({ token, record }) => ({ token, record })));
+  const saved = await saveDocuments(db, documents.map(({ token, record }) => ({ token, record })));
 
   return documents.map(({ token, data }, index) => ({
     to: [entries[index].tenantEmail.trim()],

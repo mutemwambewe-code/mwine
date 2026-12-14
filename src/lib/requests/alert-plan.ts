@@ -199,11 +199,11 @@ export function alertSms(item: AlertItem, alsoWaiting: number, host: string): st
       : isEmergency(item)
         ? `EMERGENCY reported at ${where}: ${clip(item.category, 24)}.`
         : `New ${item.kind === 'complaint' ? 'complaint' : 'repair report'} at ${where}: ${clip(item.category, 24)}.`;
-  return `Assetta: ${what}${waitingLine(alsoWaiting)} See ${host}/requests`;
+  return `Mwine: ${what}${waitingLine(alsoWaiting)} See ${host}/requests`;
 }
 
 export function summarySms(count: number, host: string): string {
-  return `Assetta: ${count} new request${count === 1 ? ' is' : 's are'} waiting for you. See ${host}/requests`;
+  return `Mwine: ${count} new request${count === 1 ? ' is' : 's are'} waiting for you. See ${host}/requests`;
 }
 
 export function alertSubject(item: AlertItem): string {
@@ -227,7 +227,7 @@ const URGENCY_WORDS: Record<TicketUrgency, string> = { emergency: 'Emergency', h
 /** The email to the landlord. Every value from a public form is escaped. */
 export function alertEmailHtml(item: AlertItem, alsoWaiting: number, appUrl: string): string {
   const waiting = alsoWaiting > 0 ? `<p style="margin:0 0 16px 0;">${alsoWaiting} more request${alsoWaiting === 1 ? '' : 's'} arrived since your last alert. You will find ${alsoWaiting === 1 ? 'it' : 'them'} in Requests too.</p>` : '';
-  const footerHtml = `You receive this because request alerts are on for your Assetta account. <a href="${escapeHtml(appUrl)}/settings?tab=preferences" style="color:#00144A;">Change alerts</a>.`;
+  const footerHtml = `You receive this because request alerts are on for your Mwine account. <a href="${escapeHtml(appUrl)}/settings?tab=preferences" style="color:#00144A;">Change alerts</a>.`;
 
   if (item.type === 'application') {
     return renderEmail({
@@ -275,7 +275,7 @@ export function summaryEmailHtml(count: number, appUrl: string): string {
     heading: `${count} new request${count === 1 ? ' is' : 's are'} waiting`,
     bodyHtml: `<p style="margin:0 0 16px 0;">${count === 1 ? 'A request' : 'Some requests'} arrived after your last alert. Open Requests to see ${count === 1 ? 'it' : 'them'}.</p>`,
     action: { label: 'Open Requests', href: `${appUrl}/requests` },
-    footerHtml: `You receive this because request alerts are on for your Assetta account. <a href="${escapeHtml(appUrl)}/settings?tab=preferences" style="color:#00144A;">Change alerts</a>.`,
+    footerHtml: `You receive this because request alerts are on for your Mwine account. <a href="${escapeHtml(appUrl)}/settings?tab=preferences" style="color:#00144A;">Change alerts</a>.`,
   });
 }
 
@@ -283,7 +283,7 @@ export function testEmailHtml(appUrl: string): string {
   return renderEmail({
     eyebrow: 'Test',
     heading: 'Request alerts will arrive here',
-    bodyHtml: `<p style="margin:0 0 16px 0;">This is a test from Assetta. When residents report a problem or someone applies through one of your QR codes, you will hear about it at this address.</p>`,
+    bodyHtml: `<p style="margin:0 0 16px 0;">This is a test from Mwine. When residents report a problem or someone applies through one of your QR codes, you will hear about it at this address.</p>`,
     action: { label: 'Open Requests', href: `${appUrl}/requests` },
     footerHtml: `<a href="${escapeHtml(appUrl)}/settings?tab=preferences" style="color:#00144A;">Change alerts</a>.`,
   });

@@ -170,17 +170,20 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
   const isInitialized = !isUserLoading && !isTenantsLoading;
 
-  const value = {
-    tenants,
-    addTenant,
-    updateTenant,
-    deleteTenant,
-    logPayment,
-    deletePayment,
-    addInvoice,
-    getInvoicesForTenant,
-    isInitialized
-  };
+  const value = useMemo(
+    () => ({
+      tenants,
+      addTenant,
+      updateTenant,
+      deleteTenant,
+      logPayment,
+      deletePayment,
+      addInvoice,
+      getInvoicesForTenant,
+      isInitialized,
+    }),
+    [tenants, addTenant, updateTenant, deleteTenant, logPayment, deletePayment, addInvoice, getInvoicesForTenant, isInitialized]
+  );
 
   return <TenantContext.Provider value={value}>{children}</TenantContext.Provider>;
 }

@@ -5,9 +5,15 @@ import { usePathname } from 'next/navigation';
 import { isPublicPath } from '@/lib/public-paths';
 import { BrandedLoader } from '@/components/layout/branded-loader';
 
+const AUTH_PATHS = new Set(['/login', '/signup', '/verify-email']);
+
+const AuthProviderTree = dynamic(() =>
+  import('@/components/providers/auth-provider-tree').then((module) => module.AuthProviderTree)
+);
+
 /**
- * The landlord app, loaded as its own chunk so the public pages never download
- * Firebase, the data providers or the payment script.
+ * The landlord app, loaded as its own chunk so public pages, the landing page,
+ * and sign-in screens never download all data providers or the payment script.
  */
 const AppProviderTree = dynamic(
   () => import('@/components/providers/app-provider-tree').then((module) => module.AppProviderTree),
@@ -17,10 +23,14 @@ const AppProviderTree = dynamic(
 export function ClientProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  // Pages behind QR codes, report tracking and the privacy notice render on
-  // their own: no sign-in or billing redirect, sidebar, tutorial or prompts.
-  // A signed-in manager who scans a code sees exactly what a tenant sees.
-  if (isPublicPath(pathname)) return <>{children}</>;
+  // Public token/legal pages and the marketing landing page render directly with
+  // zero blocking loader or Firestore collection listeners.
+  if (pathname === '/' || isPublicPath(pathname)) return <>{children}</>;
+
+  // Auth routes only need Firebase Auth + Toaster, not the 6 collection listeners or Lenco SDK.
+  if (AUTH_PATHS.has(pathname)) {
+    return <AuthProviderTree>{children}</AuthProviderTree>;
+  }
 
   return <AppProviderTree>{children}</AppProviderTree>;
 }

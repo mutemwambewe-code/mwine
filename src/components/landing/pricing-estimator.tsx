@@ -18,7 +18,7 @@ export function PricingEstimator() {
             Start {TRIAL_DAYS}-day free trial
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
-          <p className="mt-3 text-center text-sm text-white/80">You pay nothing today.</p>
+          <p className="mt-3 text-center text-sm text-white/80">Start free — commit when you are ready.</p>
         </>
       )}
     </PlanConfigurator>

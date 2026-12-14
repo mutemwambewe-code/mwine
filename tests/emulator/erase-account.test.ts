@@ -38,6 +38,13 @@ async function seed(uid: string, tag: string) {
     ['qr_tracking', `track-${tag}`, { ownerUid: uid, ticketId: 'm1' }],
     ['request_alerts', uid, { phone: '+260974444444' }],
     ['landlord_contacts', uid, { phone: '+260975555555' }],
+    ['invoice_branding', uid, { enabled: true, accentColor: '#00144A' }],
+    ['sender_id_requests', uid, { requestedName: 'KabweEst', status: 'submitted' }],
+    ['sms_queue', `queue-${tag}`, { uid, status: 'queued' }],
+    ['team_members', `${uid}_mem1`, { ownerUid: uid, role: 'manager' }],
+    ['account_audit_logs', `${uid}_aud1`, { ownerUid: uid, action: 'member_invited' }],
+    ['tenant_otps', `otp-${tag}`, { ownerUid: uid, tenantId: 't1' }],
+    ['tenant_sessions', `sess-${tag}`, { ownerUid: uid, tenantId: 't1' }],
   ];
   for (const [collection, id, data] of top) await db.collection(collection).doc(id).set(data);
   await db.collection('payments').doc(`pay-${tag}`).set({ userId: uid, amount: 999, mobileNumber: '0970000000', provider: 'MTN', reference: `pay-${tag}` });
@@ -78,6 +85,8 @@ describe('eraseAccount', () => {
       `smart_invoices/${A}_inv1`, `automation_settings/${A}`, `automation_sends/${A}_t1_before_due:2026-11-01`, 'sms_messages/provider-alpha',
       'sms_contacts/contact-alpha', 'email_documents/doc-alpha', 'qr_codes/code-alpha', `qr_slots/${A}:p1:report`, 'qr_tracking/track-alpha',
       `request_alerts/${A}`, `landlord_contacts/${A}`,
+      `invoice_branding/${A}`, `sender_id_requests/${A}`, 'sms_queue/queue-alpha',
+      `team_members/${A}_mem1`, `account_audit_logs/${A}_aud1`, 'tenant_otps/otp-alpha', 'tenant_sessions/sess-alpha',
     ]) {
       expect({ path, exists: await exists(path) }).toEqual({ path, exists: false });
     }

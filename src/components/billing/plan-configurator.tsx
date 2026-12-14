@@ -75,7 +75,7 @@ export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, minUnits, childre
   return (
     <div className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-sm lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-7 p-5 sm:p-8">
-        <div role="group" aria-label="Plan" className="grid gap-2 sm:grid-cols-2">
+        <div role="group" aria-label="Plan" className="grid gap-2 sm:grid-cols-3">
           {PLANS.map((option) => {
             const selected = plan.tier === option.key;
             return (
@@ -93,7 +93,10 @@ export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, minUnits, childre
               >
                 <span className="block font-bold">{option.name}</span>
                 <span className="mt-0.5 block text-sm text-muted-foreground">
-                  From {formatKwacha(option.bands[0].rate)} per unit each month
+                  From {formatKwacha(option.bands[0].rate)}/unit each month
+                </span>
+                <span className="mt-1.5 block text-xs leading-snug text-muted-foreground">
+                  {option.summary}
                 </span>
               </button>
             );
@@ -176,7 +179,7 @@ export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, minUnits, childre
               </div>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">
-              You have {formatNumber(minUnits)} {minUnits === 1 ? 'unit' : 'units'} in Assetta. Vacant units count.
+              You have {formatNumber(minUnits)} {minUnits === 1 ? 'unit' : 'units'} in Mwine. Vacant units count.
               {plan.units > minUnits
                 ? ` This plan leaves room for ${formatNumber(plan.units - minUnits)} more.`
                 : ' Add room here before adding more units.'}
@@ -246,7 +249,7 @@ export function PlanConfigurator({ initialPlan = DEFAULT_PLAN, minUnits, childre
         </p>
         <p className="mt-1 min-h-[1.5rem] text-sm text-white/80">
           {plan.cycle === 'yearly'
-            ? `Pay for ${YEARLY_PAID_MONTHS} months, use 12`
+            ? `${YEARLY_PAID_MONTHS} months for 12 months of Mwine`
             : `${formatKwacha(quote.monthlyTotal * YEARLY_PAID_MONTHS)} a year on yearly billing`}
         </p>
 

@@ -21,7 +21,7 @@ const PRIVATE_PAGE = { robots: { index: false, follow: false }, referrer: 'stric
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolved = await resolve((await params).token);
-  if (!resolved) return { ...PRIVATE_PAGE, title: 'Assetta' };
+  if (!resolved) return { ...PRIVATE_PAGE, title: 'Mwine' };
 
   const action = resolved.view.type === 'apply' ? PUBLIC_COPY.apply.eyebrow : PUBLIC_COPY.report.eyebrow;
   return { ...PRIVATE_PAGE, title: `${action} · ${resolved.view.property.name}` };

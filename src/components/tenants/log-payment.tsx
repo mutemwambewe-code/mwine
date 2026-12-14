@@ -68,7 +68,17 @@ export function LogPayment({ tenant, children }: LogPaymentProps) {
 
   async function onSubmit(values: FormData) {
     setOpen(false);
-    const payment = await logPayment(tenant.id, { ...values, status: 'completed' });
+    const payment = await logPayment(tenant.id, {
+      ...values,
+      status: 'completed',
+      ...(user
+        ? {
+            recordedByUid: user.uid,
+            recordedByName: user.displayName || user.email || 'Owner',
+            recordedAt: new Date().toISOString(),
+          }
+        : {}),
+    });
     toast({
       title: 'Payment Logged!',
       description: `Payment of ZMW ${values.amount.toLocaleString()} for ${tenant.name} has been recorded.`,

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, type ReactNode, useCallback } from 'react';
+import { createContext, useContext, type ReactNode, useCallback, useMemo } from 'react';
 import type { Property, PropertyUnit } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, writeBatch, query, where, getDocs, type DocumentReference, type Firestore } from 'firebase/firestore';
@@ -143,15 +143,19 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
 
 
   const isInitialized = !isUserLoading && !isPropertiesLoading;
+  const propertyList = useMemo(() => properties ?? [], [properties]);
 
-  const value = {
-    properties: properties || [],
-    addProperty,
-    updateProperty,
-    saveUnits,
-    deleteProperty,
-    isInitialized
-  };
+  const value = useMemo(
+    () => ({
+      properties: propertyList,
+      addProperty,
+      updateProperty,
+      saveUnits,
+      deleteProperty,
+      isInitialized,
+    }),
+    [propertyList, addProperty, updateProperty, saveUnits, deleteProperty, isInitialized]
+  );
 
   return <PropertyContext.Provider value={value}>{children}</PropertyContext.Provider>;
 }

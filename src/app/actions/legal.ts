@@ -1,7 +1,7 @@
 'use server';
 
 import { FieldValue } from 'firebase-admin/firestore';
-import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb, isAdminConfigured } from '@/lib/firebase-admin';
 import { verifyIdToken } from '@/lib/server-auth';
 import { sendEmail } from '@/lib/resend';
 import { escapeHtml } from '@/lib/html';
@@ -18,6 +18,16 @@ export type LegalActionResult = { ok: true } | { ok: false; message: string };
  * changing it, so the record can prove consent (Data Protection Act, s15(4)).
  */
 export async function acceptLegalTerms(idToken: string, source: unknown): Promise<LegalActionResult> {
+  if (!isAdminConfigured()) {
+    console.error('[Legal] FIREBASE_SERVICE_ACCOUNT_KEY is missing on the server.');
+    return {
+      ok: false,
+      message:
+        process.env.NODE_ENV === 'development'
+          ? 'Local server setup needed: add FIREBASE_SERVICE_ACCOUNT_KEY to .env.local so Mwine can verify your session and save consent.'
+          : 'Server configuration error. Please try again shortly.',
+    };
+  }
   const decoded = await verifyIdToken(idToken);
   if (!decoded) return { ok: false, message: 'Please sign in again.' };
 
@@ -42,7 +52,7 @@ export async function acceptLegalTerms(idToken: string, source: unknown): Promis
 
 /**
  * Records an account holder's request to erase their account (Data Protection
- * Act, s60) and tells both the owner of Assetta, who carries it out, and the
+ * Act, s60) and tells both the owner of Mwine, who carries it out, and the
  * account holder. Asking twice changes nothing and sends nothing new.
  */
 export async function requestAccountDeletion(idToken: string, confirmation: unknown): Promise<LegalActionResult> {
@@ -91,11 +101,11 @@ export async function requestAccountDeletion(idToken: string, confirmation: unkn
     notices.push(
       sendEmail({
         to: [accountEmail],
-        subject: 'We received your request to delete your Assetta account',
+        subject: 'We received your request to delete your Mwine account',
         html: renderEmail({
           eyebrow: 'Your data',
           heading: 'Your deletion request is in',
-          bodyHtml: `<p style="margin:0 0 12px 0;">We will delete your Assetta account and the data in it within 30 days, and email you when it is done. We keep only what a law requires us to, such as records of your payments for tax.</p><p style="margin:0;">Download anything you want to keep first, under Settings, Your data. If you did not ask for this, or change your mind, reply to this email straight away.</p>`,
+          bodyHtml: `<p style="margin:0 0 12px 0;">We will delete your Mwine account and the data in it within 30 days, and email you when it is done. We keep only what a law requires us to, such as records of your payments for tax.</p><p style="margin:0;">Download anything you want to keep first, under Settings, Your data. If you did not ask for this, or change your mind, reply to this email straight away.</p>`,
           action: { label: 'Download your data', href: `${appUrl()}/settings?tab=data` },
         }),
       })

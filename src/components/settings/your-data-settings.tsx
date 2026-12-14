@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
-import { Download, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
+import { Download, FileSpreadsheet, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -23,6 +23,10 @@ import { authHeaders } from '@/lib/auth-headers';
 import { formatDocDate } from '@/lib/documents/format';
 import { COMPANY } from '@/lib/legal/company';
 import { saveBlob } from '@/lib/download';
+import type { Invoice, Property, Tenant } from '@/lib/types';
+import { useProperties } from '@/components/properties/property-provider';
+import { useTenants } from '@/components/tenants/tenant-provider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { requestAccountDeletion } from '@/app/actions/legal';
 
 /** Everything an account keeps under users/{uid}, for the download. */
@@ -51,8 +55,12 @@ export function YourDataSettings() {
   const firestore = useFirestore();
   const { user } = useUser();
   const { userProfile } = useSubscription();
+  const { properties } = useProperties();
+  const { tenants } = useTenants();
   const { toast } = useToast();
   const [exporting, setExporting] = useState(false);
+  const [exportingSheet, setExportingSheet] = useState(false);
+  const [exportPropertyId, setExportPropertyId] = useState<string>('all');
   const [confirmText, setConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [requested, setRequested] = useState(false);
@@ -67,7 +75,7 @@ export function YourDataSettings() {
       const profile = await getDoc(doc(firestore, 'users', user.uid));
       const data: Record<string, unknown> = {
         exportedAt: new Date().toISOString(),
-        format: 'Assetta data export, version 1',
+        format: 'Mwine data export, version 1',
         account: { uid: user.uid, email: user.email, ...profile.data() },
       };
       for (const name of ACCOUNT_COLLECTIONS) {
@@ -86,11 +94,48 @@ export function YourDataSettings() {
       }
 
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      saveBlob(blob, `assetta-data-${new Date().toISOString().slice(0, 10)}.json`);
+      saveBlob(blob, `mwine-data-${new Date().toISOString().slice(0, 10)}.json`);
     } catch {
       toast({ variant: 'destructive', title: 'Download failed', description: 'Check your connection and try again.' });
     } finally {
       setExporting(false);
+    }
+  };
+
+  const downloadSpreadsheet = async () => {
+    if (!user || !firestore) return;
+    setExportingSheet(true);
+    try {
+      const invSnap = await getDocs(collection(firestore, 'users', user.uid, 'invoices'));
+      const invoices = invSnap.docs.map((item) => ({ ...(item.data() as Invoice), id: item.id }));
+      // If providers are still loading, fall back to a fresh read so exports never miss rows.
+      const propsToExport: Property[] =
+        properties.length > 0
+          ? properties
+          : (await getDocs(collection(firestore, 'users', user.uid, 'properties'))).docs.map((d) => ({
+              ...(d.data() as Property),
+              id: d.id,
+            }));
+      const tenantsToExport: Tenant[] =
+        tenants.length > 0
+          ? tenants
+          : (await getDocs(collection(firestore, 'users', user.uid, 'tenants'))).docs.map((d) => ({
+              ...(d.data() as Tenant),
+              id: d.id,
+            }));
+
+      const { downloadPortfolioSpreadsheet } = await import('@/lib/spreadsheet-export');
+      const filename = downloadPortfolioSpreadsheet({
+        properties: propsToExport,
+        tenants: tenantsToExport,
+        invoices,
+        propertyId: exportPropertyId === 'all' ? undefined : exportPropertyId,
+      });
+      toast({ title: 'Spreadsheet downloaded', description: `Saved ${filename}.` });
+    } catch {
+      toast({ variant: 'destructive', title: 'Spreadsheet export failed', description: 'Check your connection and try again.' });
+    } finally {
+      setExportingSheet(false);
     }
   };
 
@@ -115,18 +160,37 @@ export function YourDataSettings() {
       <Card className="rounded-2xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Download className="h-5 w-5 text-primary" /> Download your data
+            <FileSpreadsheet className="h-5 w-5 text-primary" /> Export spreadsheet (.xlsx)
           </CardTitle>
           <CardDescription>
-            A copy of everything in your account, including your properties, tenants, invoices and messages, as a file you can
-            keep or move to another service.
+            Export tenants, payments, invoices and arrears for one property or your whole portfolio as an Excel
+            spreadsheet, using each property&apos;s own wording. Available on every plan, including limited mode.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Button onClick={download} disabled={exporting} className="rounded-xl">
-            {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            {exporting ? 'Preparing your file' : 'Download my data'}
-          </Button>
+        <CardContent className="space-y-3">
+          <Select value={exportPropertyId} onValueChange={setExportPropertyId}>
+            <SelectTrigger className="w-full sm:max-w-xs">
+              <SelectValue placeholder="All properties" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All properties</SelectItem>
+              {properties.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={downloadSpreadsheet} disabled={exportingSheet} className="rounded-xl">
+              {exportingSheet ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
+              {exportingSheet ? 'Building spreadsheet' : 'Download Excel (.xlsx)'}
+            </Button>
+            <Button variant="outline" onClick={download} disabled={exporting} className="rounded-xl">
+              {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              {exporting ? 'Preparing JSON' : 'Full JSON archive'}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -155,7 +219,7 @@ export function YourDataSettings() {
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete your Assetta account?</AlertDialogTitle>
+                  <AlertDialogTitle>Delete your Mwine account?</AlertDialogTitle>
                   <AlertDialogDescription>
                     Your properties, tenants, invoices, messages and settings will be erased within 30 days, and cannot be
                     recovered. Type DELETE to confirm.
@@ -194,6 +258,9 @@ export function YourDataSettings() {
           </a>
           <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-primary underline">
             Privacy Policy
+          </a>
+          <a href="/refunds" target="_blank" rel="noopener" className="font-semibold text-primary underline">
+            Refund &amp; Cancellation Policy
           </a>
         </CardContent>
       </Card>

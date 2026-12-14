@@ -8,6 +8,7 @@ import { getLandlordIdentity } from '@/lib/documents/store';
 import { lusakaToday } from '@/lib/rent';
 import { sendEmail } from '@/lib/resend';
 import { hasActiveAccess } from '@/lib/subscription-access';
+import { tenantInProperty } from '@/lib/units';
 import type { Property, Tenant, UserProfile, UtilityBill } from '@/lib/types';
 import { collectReceipts, monthlyTaxForYear } from '@/lib/zra/rental-tax';
 import { deliverToTenant } from './deliver';
@@ -129,10 +130,10 @@ export function briefingEmailHtml(input: {
 
     return renderEmail({
         eyebrow: 'Daily briefing',
-        heading: 'Your Assetta briefing',
+        heading: 'Your Mwine briefing',
         subheading: formatLongDate(today),
         bodyHtml: `${sections}<div style="height:20px;line-height:20px;font-size:0;">&nbsp;</div>`,
-        action: { label: 'Open Assetta', href: `${appUrl()}/dashboard` },
+        action: { label: 'Open Mwine', href: `${appUrl()}/dashboard` },
         footerHtml: `You receive this because the owner briefing is on. <a href="${appUrl()}/automations" style="color:#00144A;">Change your automations</a>.`,
     });
 }
@@ -157,9 +158,13 @@ async function runForAccount(
     // The landlord's verified address, read once with their name.
     const ownerEmail = sender.replyTo;
     const tenants = tenantSnapshot.docs.map((doc) => ({ ...(doc.data() as Tenant), id: doc.id }));
+    const properties = propertySnapshot.docs.map((doc) => ({ ...(doc.data() as Property), id: doc.id }));
     const result: AccountResult = { sent: [], limited: 0, failed: 0, briefing: false, unfinished: false };
 
-    const due = tenants.flatMap((tenant) => planTenantMessages(tenant, settings, today).map((message) => ({ tenant, message })));
+    const due = tenants.flatMap((tenant) => {
+        const property = properties.find((p) => tenantInProperty(tenant, p));
+        return planTenantMessages(tenant, settings, today, property).map((message) => ({ tenant, message }));
+    });
 
     await forEachLimited(due, MESSAGE_CONCURRENCY, async ({ tenant, message }) => {
         // Never start a message the function might not live to finish: its claim
@@ -197,7 +202,6 @@ async function runForAccount(
 
     // The briefing waits until every message for the day has been handled.
     if (settings.ownerDigest.enabled && ownerEmail && !result.unfinished && Date.now() <= deadline) {
-        const properties = propertySnapshot.docs.map((doc) => ({ ...(doc.data() as Property), id: doc.id }));
         const bills = billSnapshot.docs.map((doc) => ({ ...(doc.data() as UtilityBill), id: doc.id }));
         const attention = attentionSummary(tenants, bills, today);
         const tax = await outstandingTax(db, uid, user, tenants, properties, today);
@@ -212,10 +216,10 @@ async function runForAccount(
                 to: [ownerEmail],
                 subject:
                     result.sent.length > 0
-                        ? `Assetta sent ${result.sent.length} message${result.sent.length === 1 ? '' : 's'} for you today`
+                        ? `Mwine sent ${result.sent.length} message${result.sent.length === 1 ? '' : 's'} for you today`
                         : hadActivity
                           ? 'Some of your automated messages need attention'
-                          : `Your Assetta briefing for ${formatLongDate(today)}`,
+                          : `Your Mwine briefing for ${formatLongDate(today)}`,
                 html: briefingEmailHtml({ today, result, attention, tax }),
             });
             result.briefing = response.success;

@@ -10,8 +10,8 @@ import { SUBSCRIPTION_GRACE_DAYS } from '@/lib/subscription-access';
 // Act, s48 as amended in 2023, which covers platforms).
 
 export const metadata: Metadata = {
-  title: 'Terms of Service · Assetta',
-  description: 'The agreement between Assetta and the landlords and property managers who use it.',
+  title: 'Terms of Service · Mwine',
+  description: 'The agreement between Mwine and the landlords and property managers who use it.',
 };
 
 const ECTA = 'Electronic Communications and Transactions Act, 2021';
@@ -48,7 +48,7 @@ export default function TermsPage() {
   return (
     <LegalArticle eyebrow="Terms" title="Terms of Service" effective={LEGAL_EFFECTIVE_DATE}>
       <p>
-        These Terms are the agreement between Assetta and the landlords and property managers who open an account. You accept
+        These Terms are the agreement between Mwine and the landlords and property managers who open an account. You accept
         them by ticking the box at sign-up, and electronic acceptance forms a binding contract under the {ECTA}.
       </p>
 
@@ -58,9 +58,9 @@ export default function TermsPage() {
 
       <LegalSection title="2. The service">
         <p>
-          Assetta is software for running rental property: properties and units, tenants, rent records, invoices, reminders by
+          Mwine is software for running rental property: properties and units, tenants, rent records, invoices, reminders by
           SMS and email, reports, a rental tax calculator and, on some plans, QR codes for applications and repair reports.
-          Assetta is a tool. It does not collect or hold rent, act as your agent, or give legal, tax or financial advice.
+          Mwine is a tool. It does not collect or hold rent, act as your agent, or give legal, tax or financial advice.
         </p>
       </LegalSection>
 
@@ -111,9 +111,9 @@ export default function TermsPage() {
       <LegalSection title="7. Your data and your tenants' data">
         <p>Your data belongs to you. You can download it at any time under Settings, Your data.</p>
         <p>
-          For your tenants&apos;, applicants&apos; and reporters&apos; details, you are the data controller and Assetta is your data
+          For your tenants&apos;, applicants&apos; and reporters&apos; details, you are the data controller and Mwine is your data
           processor. The Data Processing Terms below form part of these Terms. You are responsible for having a lawful basis,
-          usually the lease and the tenant&apos;s consent, to keep their details in Assetta and to message them.
+          usually the lease and the tenant&apos;s consent, to keep their details in Mwine and to message them.
         </p>
         <p>
           When you close your account, we keep your data for one year, as section 51 of the {DPA} requires, and then delete it.
@@ -121,8 +121,8 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Using Assetta lawfully">
-        <p>You must not use Assetta to:</p>
+      <LegalSection title="8. Using Mwine lawfully">
+        <p>You must not use Mwine to:</p>
         <LegalList
           items={[
             `message anyone who has not agreed to hear from you, or send marketing without the opt-in and opt-out that the ${ECTA} requires (ss64 and 65);`,
@@ -130,7 +130,7 @@ export default function TermsPage() {
             'treat applicants unfairly on grounds the law protects;',
             'store sensitive personal data, such as health, religion, ethnicity or marital status;',
             'break any law, including the landlord and tenant laws and the 2025 cyber laws;',
-            "probe, overload or get around Assetta's security.",
+            "probe, overload or get around Mwine's security.",
           ]}
         />
         <p>
@@ -141,7 +141,7 @@ export default function TermsPage() {
 
       <LegalSection title="9. Our responsibilities">
         <p>
-          We provide Assetta with reasonable skill and care, keep it secure, and work to keep it available. It relies on providers
+          We provide Mwine with reasonable skill and care, keep it secure, and work to keep it available. It relies on providers
           such as Google, Vercel, Lenco, Africa&apos;s Talking and Resend, and planned maintenance or their outages may interrupt
           it. We will tell you about planned interruptions where we can.
         </p>
@@ -164,7 +164,7 @@ export default function TermsPage() {
 
       <LegalSection title="11. Ending the agreement">
         <p>
-          You can stop using Assetta at any time, and plans end at the end of the period you paid for. We may end the agreement
+          You can stop using Mwine at any time, and plans end at the end of the period you paid for. We may end the agreement
           with 30 days&apos; notice, and at once for serious breach of section 8. If we end it without cause, we refund the unused
           part of your period.
         </p>
@@ -189,7 +189,7 @@ export default function TermsPage() {
       <LegalSection title="Schedule: Data Processing Terms">
         <p>
           These terms are the contract that section 52(3) of the {DPA} requires between you, the landlord or manager (the data
-          controller), and Assetta (the data processor).
+          controller), and Mwine (the data processor).
         </p>
         <LegalTable
           head={['Item the Act requires', 'What applies']}
@@ -200,7 +200,7 @@ export default function TermsPage() {
             ],
             [
               'Nature and purpose',
-              'Storing, organising and showing it to you; sending the messages, invoices, receipts and documents you choose; matching QR reports to tenants; backups. Only to provide Assetta to you.',
+              'Storing, organising and showing it to you; sending the messages, invoices, receipts and documents you choose; matching QR reports to tenants; backups. Only to provide Mwine to you.',
             ],
             [
               'Types of personal data',
@@ -213,8 +213,8 @@ export default function TermsPage() {
           ordered
           items={[
             <>
-              <strong>Your instructions.</strong> Assetta processes the data only to carry out your instructions, which are the
-              features and settings you use in Assetta and these terms. If a law requires other processing, we will tell you first
+              <strong>Your instructions.</strong> Mwine processes the data only to carry out your instructions, which are the
+              features and settings you use in Mwine and these terms. If a law requires other processing, we will tell you first
               unless the law forbids it.
             </>,
             <>
@@ -222,11 +222,11 @@ export default function TermsPage() {
               consent, and for telling people how their details are used (s64).
             </>,
             <>
-              <strong>Confidentiality.</strong> Only people who need the data to run, secure or support Assetta can reach it, and
+              <strong>Confidentiality.</strong> Only people who need the data to run, secure or support Mwine can reach it, and
               they are bound to keep it confidential.
             </>,
             <>
-              <strong>Security.</strong> Assetta keeps the technical and organisational measures described in the Privacy Policy
+              <strong>Security.</strong> Mwine keeps the technical and organisational measures described in the Privacy Policy
               and reviews them regularly (s47).
             </>,
             <>
@@ -236,7 +236,7 @@ export default function TermsPage() {
               obligations equal to these, and remain responsible for them.
             </>,
             <>
-              <strong>Helping you.</strong> Assetta gives you tools to view, correct, export and delete records. We help you
+              <strong>Helping you.</strong> Mwine gives you tools to view, correct, export and delete records. We help you
               answer requests from tenants and applicants exercising their rights (ss58 to 65), and with any impact assessment or
               breach notice.
             </>,
@@ -255,7 +255,7 @@ export default function TermsPage() {
               or a law requires us to keep it.
             </>,
             <>
-              <strong>Records and audits.</strong> Assetta keeps records of its processing and of any disclosures (ss45 and 51(2)).
+              <strong>Records and audits.</strong> Mwine keeps records of its processing and of any disclosures (ss45 and 51(2)).
               On reasonable notice, we will give you the information you need to check that we meet these terms.
             </>,
             <>

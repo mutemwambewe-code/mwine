@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { PanelLeft, Settings, Sun, Moon, LogOut, CreditCard } from 'lucide-react';
+import { PanelLeft, Settings, Sun, Moon, LogOut, CreditCard, HelpCircle, CheckCircle2, PlayCircle, ListChecks } from 'lucide-react';
 import { useTheme } from '@/components/providers/app-providers';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,6 +26,10 @@ import { Separator } from '../ui/separator';
 import { ScrollArea } from '../ui/scroll-area';
 import { AppWordmark } from './app-wordmark';
 import { UserNav } from './user-nav';
+import { useTutorial } from '@/components/tutorial/tutorial-provider';
+import { useProperties } from '@/components/properties/property-provider';
+import { propertyVocabulary } from '@/lib/property-vocabulary';
+import { listWalkthroughs } from '@/lib/walkthroughs';
 
 interface HeaderProps {
   pageTitle: string;
@@ -34,9 +38,21 @@ interface HeaderProps {
 export function Header({ pageTitle }: HeaderProps) {
   const { theme, setTheme } = useTheme();
   const { user } = useUser();
+  const { properties } = useProperties();
+  const {
+    completedWalkthroughs,
+    preferredPropertyType,
+    startWalkthrough,
+    showChecklist,
+  } = useTutorial();
   const pathname = usePathname();
   const [showTitle, setShowTitle] = React.useState(false);
   const [isMobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+
+  const walkthroughs = React.useMemo(
+    () => listWalkthroughs(propertyVocabulary(preferredPropertyType ?? properties[0] ?? 'Apartment Complex')),
+    [preferredPropertyType, properties]
+  );
 
   React.useEffect(() => {
     const mainEl = document.querySelector('main');
@@ -148,6 +164,48 @@ export function Header({ pageTitle }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 rounded-full border border-border/50 text-muted-foreground hover:bg-accent hover:text-foreground"
+              title="Help & Walkthroughs"
+            >
+              <HelpCircle className="h-5 w-5" />
+              <span className="sr-only">Help and walkthroughs</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel>Guided Walkthroughs</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {walkthroughs.map((item) => {
+              const done = completedWalkthroughs.includes(item.id);
+              return (
+                <DropdownMenuItem
+                  key={item.id}
+                  onSelect={() => startWalkthrough(item.id)}
+                  className="flex items-start gap-2.5 py-2"
+                >
+                  {done ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <PlayCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium leading-tight">{item.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">{item.summary}</p>
+                  </div>
+                </DropdownMenuItem>
+              );
+            })}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={showChecklist} className="gap-2">
+              <ListChecks className="h-4 w-4" />
+              Show setup checklist
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Link href="/billing">
           <Button
             variant="ghost"

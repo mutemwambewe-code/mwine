@@ -1,9 +1,12 @@
 'use server';
 
 import { getAdminDb } from '@/lib/firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 import { getSubscribedUid } from '@/lib/server-auth';
 import { smsParts } from '@/lib/pricing';
 import { sendSmsMessage, type SmsResult } from '@/lib/sms';
+import type { SenderIdRequestRecord } from '@/lib/sms-sender-id';
+import { QR_RECORD_RETENTION_DAYS } from '@/lib/qr/shared';
 import { reserveUsage } from '@/lib/usage';
 import { markSmsNoticeSent, recordSmsLookup } from '@/lib/automation/deliver';
 import { withFirstSmsNotice } from '@/lib/legal/notices';
@@ -33,11 +36,19 @@ export async function sendTenantSms(idToken: string, tenantId: string, message: 
     return { success: false, message: 'Tenant not found.' };
   }
 
-  const tenant = await getAdminDb().collection('users').doc(uid).collection('tenants').doc(tenantId).get();
+  const db = getAdminDb();
+  const [tenant, senderReq] = await Promise.all([
+    db.collection('users').doc(uid).collection('tenants').doc(tenantId).get(),
+    db.collection('sender_id_requests').doc(uid).get(),
+  ]);
   const phone = tenant.data()?.phone;
   if (!phone) {
     return { success: false, message: 'Tenant not found.' };
   }
+
+  const senderData = senderReq.exists ? (senderReq.data() as SenderIdRequestRecord) : null;
+  const customSenderId =
+    senderData?.status === 'approved' && senderData.approvedSenderId ? senderData.approvedSenderId : null;
 
   // A tenant's first SMS carries the data-rights notice (Data Protection Act, s61(5)).
   const notified = Boolean(tenant.data()?.privacyNoticeSentAt);
@@ -48,13 +59,34 @@ export async function sendTenantSms(idToken: string, tenantId: string, message: 
     return { success: false, message: reservation.message };
   }
 
-  const result = await sendSmsMessage([phone], text);
+  const result = await sendSmsMessage([phone], text, { customSenderId });
   if (!result.success) {
+    // Reliability fallback: if Africa's Talking is unreachable, queue the SMS for automatic retry.
+    if (result.transientFailure) {
+      const now = Date.now();
+      await db.collection('sms_queue').add({
+        uid,
+        tenantId,
+        to: phone,
+        text,
+        customSenderId,
+        logId: typeof logId === 'string' && /^[\w-]{1,100}$/.test(logId) ? logId : null,
+        notifiedBeforeSend: notified,
+        status: 'queued',
+        attempts: 1,
+        lastError: result.message,
+        createdAt: new Date(now).toISOString(),
+        expireAt: Timestamp.fromMillis(now + QR_RECORD_RETENTION_DAYS * 24 * 60 * 60 * 1000),
+      });
+      return {
+        success: true,
+        queued: true,
+        message: "Africa's Talking is temporarily unavailable — your SMS has been queued and will send automatically once service recovers.",
+      };
+    }
     await reservation.release();
     return result;
   }
-
-  const db = getAdminDb();
   const providerId = result.response?.SMSMessageData?.Recipients?.[0]?.messageId;
   await Promise.all([
     notified

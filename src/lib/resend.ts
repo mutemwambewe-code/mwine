@@ -26,7 +26,7 @@ export function isResendConfigured(): boolean {
 
 function getFromEmailAddress(): string {
   const envFrom = process.env.RESEND_FROM_EMAIL?.trim();
-  return envFrom || 'Assetta <reminders@assetta.site>';
+  return envFrom || 'Mwine <reminders@assetta.site>';
 }
 
 export interface EmailMessage {

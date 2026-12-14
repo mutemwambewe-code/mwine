@@ -108,9 +108,9 @@ describe('wording', () => {
       expect(text).not.toContain('leaking');
       expect(text).toContain('assetta.site/requests');
     }
-    expect(alertSms(emergency, 0, 'assetta.site')).toBe('Assetta: EMERGENCY reported at Lilac Court, Flat 2: Plumbing. See assetta.site/requests');
+    expect(alertSms(emergency, 0, 'assetta.site')).toBe('Mwine: EMERGENCY reported at Lilac Court, Flat 2: Plumbing. See assetta.site/requests');
     expect(alertSms(report, 2, 'assetta.site')).toContain('2 more waiting.');
-    expect(summarySms(1, 'assetta.site')).toBe('Assetta: 1 new request is waiting for you. See assetta.site/requests');
+    expect(summarySms(1, 'assetta.site')).toBe('Mwine: 1 new request is waiting for you. See assetta.site/requests');
   });
 
   test('emails escape everything a resident or applicant typed', () => {

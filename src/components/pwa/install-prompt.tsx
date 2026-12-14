@@ -9,7 +9,7 @@ import { useUser } from '@/firebase';
 import { promptInstall, useInstallState } from './install-store';
 
 /**
- * Invites people to add Assetta to their home screen: a small card, never a
+ * Invites people to add Mwine to their home screen: a small card, never a
  * blocking dialog, shown once someone has spent a little time in the app, and
  * resting for a while after "Not now". Installed apps never see it again.
  */
@@ -76,13 +76,13 @@ export function InstallPrompt() {
 
   return (
     <aside
-      aria-label="Install Assetta"
+      aria-label="Install Mwine"
       className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border bg-card p-4 shadow-2xl animate-in slide-in-from-bottom-4 fade-in duration-300 sm:left-auto sm:right-6 sm:bottom-6 sm:mx-0 sm:w-96"
     >
       <div className="flex items-start gap-3">
         <Image src="/icons/icon-192x192.png" width={44} height={44} alt="" className="rounded-xl" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold leading-snug">Keep Assetta one tap away</p>
+          <p className="font-semibold leading-snug">Keep Mwine one tap away</p>
           <p className="mt-0.5 text-sm text-muted-foreground">Install it on this device: it opens full screen, and your recent records are there even when the signal drops.</p>
         </div>
         <button type="button" onClick={notNow} className="rounded-md p-1 text-muted-foreground hover:bg-muted" aria-label="Not now">

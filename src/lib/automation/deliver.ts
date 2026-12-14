@@ -73,7 +73,7 @@ export function tenantMessageEmailHtml(
         subheading: property,
         bodyHtml: `${emailParagraphs(text)}${landlordContactHtml(contact)}${pdfUrl ? '<p style="margin:12px 0 6px 0;">Keep a copy of this message for your records:</p>' : ''}`,
         action: pdfUrl ? { label: 'Download PDF copy', href: pdfUrl } : undefined,
-        footerHtml: `${canReply ? `Reply to this email to reach ${from}.` : `Sent by ${from} using Assetta.`}<br><br>${tenantRightsFooterHtml(senderName ?? '')}`,
+        footerHtml: `${canReply ? `Reply to this email to reach ${from}.` : `Sent by ${from} using Mwine.`}<br><br>${tenantRightsFooterHtml(senderName ?? '')}`,
     });
 }
 

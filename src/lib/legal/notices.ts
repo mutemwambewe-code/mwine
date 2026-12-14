@@ -32,5 +32,5 @@ export function withFirstSmsNotice(text: string, alreadyNotified: boolean): stri
 export function tenantRightsFooterHtml(landlordName: string): string {
   const landlord = escapeHtml(landlordName || 'Your property manager');
   const link = `${siteUrl()}/privacy`;
-  return `${landlord} keeps your details in Assetta to manage your tenancy. You can ask them to show, correct or delete your details, or to stop reminders, and you can complain to the Data Protection Commissioner. <a href="${escapeHtml(link)}" style="color:inherit;">How your data is handled</a>.`;
+  return `${landlord} keeps your details in Mwine to manage your tenancy. You can ask them to show, correct or delete your details, or to stop reminders, and you can complain to the Data Protection Commissioner. <a href="${escapeHtml(link)}" style="color:inherit;">How your data is handled</a>.`;
 }

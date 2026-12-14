@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -21,11 +20,18 @@ import { useProperties } from './property-provider';
 import { useToast } from '@/hooks/use-toast';
 import type { Property } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import {
+  ALL_PROPERTY_TYPE_VALUES,
+  PROPERTY_TYPE_OPTIONS,
+  canonicalPropertyType,
+  cleanCustomVocabulary,
+  propertyVocabulary,
+} from '@/lib/property-vocabulary';
 
 const formSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   location: z.string().min(2, 'Location must be at least 2 characters.'),
-  type: z.enum(['Shopping Complex', 'Boarding House', 'Residential Apartments', 'House', 'Other']),
+  type: z.enum(ALL_PROPERTY_TYPE_VALUES),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -40,19 +46,38 @@ export function EditProperty({ property, children }: EditPropertyProps) {
   const { updateProperty } = useProperties();
   const { toast } = useToast();
 
+  const [customUnitSingular, setCustomUnitSingular] = useState(property.customVocabulary?.unitSingular ?? '');
+  const [customOccupantSingular, setCustomOccupantSingular] = useState(property.customVocabulary?.occupantSingular ?? '');
+
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: property.name,
       location: property.location,
-      type: property.type,
+      type: canonicalPropertyType(property.type),
     },
   });
 
+  const selectedType = form.watch('type');
+  const vocab = propertyVocabulary({
+    type: selectedType,
+    customVocabulary:
+      selectedType === 'Other'
+        ? cleanCustomVocabulary({ unitSingular: customUnitSingular, occupantSingular: customOccupantSingular })
+        : undefined,
+  });
+
   function onSubmit(values: FormData) {
+    const customVocab =
+      values.type === 'Other'
+        ? cleanCustomVocabulary({ unitSingular: customUnitSingular, occupantSingular: customOccupantSingular })
+        : undefined;
+
+    const { customVocabulary: _prev, ...rest } = property;
     const updatedProperty: Property = {
-      ...property,
+      ...rest,
       ...values,
+      ...(customVocab ? { customVocabulary: customVocab } : {}),
     };
     updateProperty(updatedProperty);
     toast({
@@ -67,18 +92,18 @@ export function EditProperty({ property, children }: EditPropertyProps) {
       form.reset({
         name: property.name,
         location: property.location,
-        type: property.type,
+        type: canonicalPropertyType(property.type),
       });
+      setCustomUnitSingular(property.customVocabulary?.unitSingular ?? '');
+      setCustomOccupantSingular(property.customVocabulary?.occupantSingular ?? '');
     }
     setOpen(isOpen);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        {children}
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className="sm:max-w-[460px]">
         <DialogHeader>
           <DialogTitle>Edit Property</DialogTitle>
           <DialogDescription>Update the details for {property.name}.</DialogDescription>
@@ -111,32 +136,64 @@ export function EditProperty({ property, children }: EditPropertyProps) {
                 </FormItem>
               )}
             />
-             <FormField
+            <FormField
               control={form.control}
               name="type"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Property Type</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select a property type" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="Shopping Complex">Shopping Complex</SelectItem>
-                      <SelectItem value="Boarding House">Boarding House</SelectItem>
-                      <SelectItem value="Residential Apartments">Residential Apartments</SelectItem>
-                      <SelectItem value="House">House</SelectItem>
-                      <SelectItem value="Other">Other</SelectItem>
+                      {PROPERTY_TYPE_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label} ({option.unitPlural})
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
+            {selectedType === 'Other' && (
+              <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="edit-custom-unit" className="text-xs font-semibold">
+                    Unit label
+                  </label>
+                  <Input
+                    id="edit-custom-unit"
+                    value={customUnitSingular}
+                    maxLength={24}
+                    onChange={(e) => setCustomUnitSingular(e.target.value)}
+                    placeholder="e.g. Stall, Cottage"
+                    className="mt-1 h-9 bg-background"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-custom-occupant" className="text-xs font-semibold">
+                    Occupant label
+                  </label>
+                  <Input
+                    id="edit-custom-occupant"
+                    value={customOccupantSingular}
+                    maxLength={24}
+                    onChange={(e) => setCustomOccupantSingular(e.target.value)}
+                    placeholder="e.g. Tenant, Guest"
+                    className="mt-1 h-9 bg-background"
+                  />
+                </div>
+              </div>
+            )}
+
             <p className="text-xs text-muted-foreground">
-              Add, rename or remove units in the Units section of this property.
+              Add, rename or remove {vocab.unitPluralLower} in the {vocab.unitPlural} section of this property.
             </p>
             <DialogFooter>
               <Button type="submit">Save Changes</Button>

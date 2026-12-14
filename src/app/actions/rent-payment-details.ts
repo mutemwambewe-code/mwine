@@ -1,6 +1,6 @@
 'use server';
 
-import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb, isAdminConfigured } from '@/lib/firebase-admin';
 import { verifyIdToken } from '@/lib/server-auth';
 import { sendEmail } from '@/lib/resend';
 import { escapeHtml } from '@/lib/html';
@@ -55,6 +55,15 @@ ${block.rows.map((row) => `<p style="margin:0 0 2px 0;"><span style="color:${EMA
  * writing these details directly, so every change comes through here.
  */
 export async function saveRentPaymentDetails(idToken: string, input: unknown): Promise<SavePaymentDetailsResult> {
+  if (!isAdminConfigured()) {
+    return {
+      ok: false,
+      message:
+        process.env.NODE_ENV === 'development'
+          ? 'Local server setup needed: add FIREBASE_SERVICE_ACCOUNT_KEY to .env.local to save payment details.'
+          : 'Your details could not be saved right now. Please try again.',
+    };
+  }
   const decoded = await verifyIdToken(idToken);
   if (!decoded) return { ok: false, message: 'Please sign in again.' };
 

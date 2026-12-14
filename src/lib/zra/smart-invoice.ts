@@ -101,9 +101,9 @@ export function buildSaveItemRequest(tpin: string, branchId: string, item: RentI
         sftyQty: 0,
         isrcAplcbYn: 'N',
         useYn: 'Y',
-        regrNm: 'Assetta',
+        regrNm: 'Mwine',
         regrId: 'assetta',
-        modrNm: 'Assetta',
+        modrNm: 'Mwine',
         modrId: 'assetta',
     };
 }
@@ -216,9 +216,9 @@ export function buildSaleRequest(sale: SaleRequest) {
         prchrAcptcYn: 'N',
         remark: remark ?? '',
         regrId: 'assetta',
-        regrNm: 'Assetta',
+        regrNm: 'Mwine',
         modrId: 'assetta',
-        modrNm: 'Assetta',
+        modrNm: 'Mwine',
         saleCtyCd: '1',
         lpoNumber: null,
         currencyTyCd: 'ZMW',

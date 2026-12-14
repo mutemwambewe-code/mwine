@@ -59,7 +59,7 @@ export function downloadReturnPack(month: MonthlyTax, landlord: Landlord) {
   doc.setTextColor(90);
   doc.text(
     doc.splitTextToSize(
-      'Prepared by Assetta from the rent recorded in your account. This is a working paper, not a ZRA filing. Check the figures, then file and pay on TaxOnline.',
+      'Prepared by Mwine from the rent recorded in your account. This is a working paper, not a ZRA filing. Check the figures, then file and pay on TaxOnline.',
       180
     ),
     14,

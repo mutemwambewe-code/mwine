@@ -16,6 +16,7 @@ type MessageLogContextType = {
   addMessageLog: (message: Omit<MessageLog, 'id'> & { id?: string }) => Promise<void>;
   updateMessageStatus: (localId: string, status: string, providerId?: string) => Promise<void>;
   isInitialized: boolean;
+  enable: () => void;
 };
 
 const MessageLogContext = createContext<MessageLogContextType | undefined>(undefined);
@@ -23,19 +24,19 @@ const MessageLogContext = createContext<MessageLogContextType | undefined>(undef
 export function MessageLogProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
+  const [enabled, setEnabled] = useState(false);
+  const enable = useCallback(() => setEnabled(true), []);
 
   const logsCollection = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'users', user.uid, 'messagelogs');
   }, [firestore, user]);
 
-  // Only the most recent messages are kept live, newest first. The log grows every
-  // day (more so with automations), and this provider wraps every page, so a full
-  // listener would read the account's whole history on every visit.
+  // Only the most recent messages are kept live, newest first — and only once a screen asks for them.
   const recentLogsQuery = useMemoFirebase(() => {
-    if (!logsCollection) return null;
+    if (!enabled || !logsCollection) return null;
     return query(logsCollection, orderBy('date', 'desc'), limit(RECENT_LOG_LIMIT));
-  }, [logsCollection]);
+  }, [enabled, logsCollection]);
 
   const { data: messageLogs, isLoading: isLogsLoading } = useCollection<MessageLog>(recentLogsQuery);
 
@@ -81,14 +82,18 @@ export function MessageLogProvider({ children }: { children: ReactNode }) {
     });
   }, [logsCollection]);
 
-  const isInitialized = !isUserLoading && !isLogsLoading;
+  const isInitialized = enabled && !isUserLoading && !isLogsLoading;
   
-  const value = {
-    messageLogs: sortedLogs || [],
-    addMessageLog,
-    updateMessageStatus,
-    isInitialized
-  };
+  const value = useMemo(
+    () => ({
+      messageLogs: sortedLogs || [],
+      addMessageLog,
+      updateMessageStatus,
+      isInitialized,
+      enable,
+    }),
+    [sortedLogs, addMessageLog, updateMessageStatus, isInitialized, enable]
+  );
 
   return <MessageLogContext.Provider value={value}>{children}</MessageLogContext.Provider>;
 }
@@ -98,5 +103,9 @@ export function useMessageLog() {
   if (context === undefined) {
     throw new Error('useMessageLog must be used within a MessageLogProvider');
   }
+  const { enable } = context;
+  useEffect(() => {
+    enable();
+  }, [enable]);
   return context;
 }

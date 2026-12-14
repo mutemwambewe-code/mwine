@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * The loading screen: the Assetta mark, a calm progress line, and a rotating
+ * The loading screen: the Mwine mark, a calm progress line, and a rotating
  * tip, so a slow connection still teaches something useful. Kept tiny (no
  * images beyond the icon, no libraries) because it shows before the app loads.
  */
@@ -11,7 +11,7 @@ export const LOADING_TIPS = [
   'Send rent reminders a few days before the due date, so tenants can plan for it.',
   'Name your units once, and every invoice, report and QR code uses the same names.',
   'Put a Report code up in each building. Repairs and complaints arrive straight in Requests.',
-  'Record payments as they arrive, and Assetta can send each tenant a receipt for you.',
+  'Record payments as they arrive, and Mwine can send each tenant a receipt for you.',
   'Add your mobile money and bank details once, and they appear on every invoice.',
   'An empty unit is the most expensive one you own. Your dashboard shows occupancy at a glance.',
   'The Tax page works out your rental income tax and when it is due.',

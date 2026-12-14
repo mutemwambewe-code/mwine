@@ -23,7 +23,7 @@ export function FeedbackCard() {
       const result = await sendFeedbackEmail(await user.getIdToken(), text, { source: 'settings' });
       if (!result.success) throw new Error(result.message);
       setText('');
-      toast({ title: 'Thank you', description: 'Your feedback goes straight to the people building Assetta.' });
+      toast({ title: 'Thank you', description: 'Your feedback goes straight to the people building Mwine.' });
     } catch (error) {
       toast({ variant: 'destructive', title: 'Not sent', description: error instanceof Error ? error.message : 'Please try again.' });
     } finally {

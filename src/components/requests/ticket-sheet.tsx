@@ -249,7 +249,7 @@ export function TicketSheet({ ticket, vendors, onClose, onSaved, onDeleted }: Pr
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this report?</AlertDialogTitle>
             <AlertDialogDescription>
-              It is removed from Assetta for good, and the reporter&apos;s tracking link stops working. Keep reports you may need as a record of repairs.
+              It is removed from Mwine for good, and the reporter&apos;s tracking link stops working. Keep reports you may need as a record of repairs.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

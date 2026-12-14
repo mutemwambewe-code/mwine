@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Loader2, MailCheck } from 'lucide-react';
 import { useUser } from '@/firebase';
+import { MwineWordmark } from '@/components/layout/mwine-wordmark';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
@@ -80,9 +80,15 @@ export default function VerifyEmailPage() {
       finished.current = true;
       setVerified(true);
       const response = await fetch('/api/subscription/trial', { method: 'POST', headers: await authHeaders(user) });
-      // 409 means the account already had its trial or has paid. The app layout
-      // sends anyone without access on to /billing.
-      router.replace(response.ok || response.status === 409 ? '/dashboard' : '/billing');
+      // A brand-new trial opens the 3-step /welcome setup wizard; 409 means the
+      // account already had its trial or has paid, so go straight to /dashboard.
+      if (response.ok) {
+        router.replace('/welcome');
+      } else if (response.status === 409) {
+        router.replace('/dashboard');
+      } else {
+        router.replace('/billing');
+      }
     } catch (error) {
       console.error('[VerifyEmail] Could not start trial:', error);
       // Let the next check, or the button, try again.
@@ -112,9 +118,11 @@ export default function VerifyEmailPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
-      <div className="mb-8 flex w-full max-w-sm flex-col items-center gap-2">
-        <Image src="/login-heading.png" width={240} height={60} alt="Assetta" />
-        <p className="text-center text-muted-foreground">Your assets - optimized.</p>
+      <div className="mb-6 flex w-full max-w-sm flex-col items-center gap-2 text-center">
+        <Link href="/" aria-label="Mwine home">
+          <MwineWordmark className="h-9 w-auto" />
+        </Link>
+        <p className="text-center text-sm font-medium text-muted-foreground">Ownership. Intelligence. Control.</p>
       </div>
       <Card className="w-full max-w-sm">
         <CardHeader>

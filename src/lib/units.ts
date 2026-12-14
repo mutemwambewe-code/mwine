@@ -1,4 +1,5 @@
-import type { Property, PropertyUnit, Tenant } from '@/lib/types';
+import type { CustomPropertyVocabulary, Property, PropertyUnit, Tenant } from '@/lib/types';
+import { propertyVocabulary, sanitizeUnitCapacity } from '@/lib/property-vocabulary';
 
 export type { PropertyUnit };
 
@@ -21,23 +22,19 @@ export type UnitScheme =
   | { kind: 'custom'; text: string };
 
 /** The word tenants and landlords usually use for a unit in this kind of property. */
-export function defaultUnitPrefix(type: Property['type'] | undefined): string {
-  switch (type) {
-    case 'Shopping Complex':
-      return 'Shop';
-    case 'Boarding House':
-      return 'Room';
-    case 'Residential Apartments':
-      return 'Flat';
-    case 'House':
-      return 'House';
-    default:
-      return 'Unit';
-  }
+export function defaultUnitPrefix(
+  type: Property['type'] | undefined,
+  customVocabulary?: CustomPropertyVocabulary
+): string {
+  return propertyVocabulary({ type: type ?? 'Other', customVocabulary }).defaultPrefix;
 }
 
-export function defaultScheme(type: Property['type'] | undefined, count = 1): UnitScheme {
-  return { kind: 'numbered', prefix: defaultUnitPrefix(type), count, start: 1, pad: false };
+export function defaultScheme(
+  type: Property['type'] | undefined,
+  count = 1,
+  customVocabulary?: CustomPropertyVocabulary
+): UnitScheme {
+  return { kind: 'numbered', prefix: defaultUnitPrefix(type, customVocabulary), count, start: 1, pad: false };
 }
 
 /** Trims, squeezes spaces, drops control and markup characters, and caps length. */
@@ -172,20 +169,22 @@ export function newUnitId(): string {
   return `u${Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 10)}`;
 }
 
-/** Turns labels into units, keeping the ID of any existing unit with the same label. */
-export function makeUnits(labels: string[], existing: PropertyUnit[] = []): PropertyUnit[] {
+/** Turns labels into units, keeping the ID (and capacity) of any existing unit with the same label. */
+export function makeUnits(labels: string[], existing: PropertyUnit[] = [], defaultCapacity?: number): PropertyUnit[] {
   const byKey = new Map(existing.map((unit) => [unitLabelKey(unit.label), unit]));
   const usedIds = new Set<string>();
+  const cleanDefaultCap = sanitizeUnitCapacity(defaultCapacity);
   return labels.map((label) => {
     const match = byKey.get(unitLabelKey(label));
     if (match && !usedIds.has(match.id)) {
       usedIds.add(match.id);
-      return { id: match.id, label };
+      const cap = sanitizeUnitCapacity(match.capacity) ?? cleanDefaultCap;
+      return cap !== undefined ? { id: match.id, label, capacity: cap } : { id: match.id, label };
     }
     let id = newUnitId();
     while (usedIds.has(id)) id = newUnitId();
     usedIds.add(id);
-    return { id, label };
+    return cleanDefaultCap !== undefined ? { id, label, capacity: cleanDefaultCap } : { id, label };
   });
 }
 
@@ -193,7 +192,12 @@ export function makeUnits(labels: string[], existing: PropertyUnit[] = []): Prop
 export function propertyUnits(property: Pick<Property, 'unitList'> | undefined | null): PropertyUnit[] | null {
   const list = property?.unitList;
   if (!Array.isArray(list)) return null;
-  return list.filter((unit): unit is PropertyUnit => typeof unit?.id === 'string' && typeof unit?.label === 'string');
+  return list
+    .filter((unit): unit is PropertyUnit => typeof unit?.id === 'string' && typeof unit?.label === 'string')
+    .map((unit) => {
+      const cap = sanitizeUnitCapacity(unit.capacity);
+      return cap !== undefined ? { id: unit.id, label: unit.label, capacity: cap } : { id: unit.id, label: unit.label };
+    });
 }
 
 /** Whether `tenant` belongs to `property`, by ID or, for older tenants, by name. */
@@ -241,7 +245,7 @@ export function occupiedUnitCount(
 
 /** Boarding houses commonly let one room to more than one tenant. */
 export function allowsSharedUnits(type: Property['type'] | undefined): boolean {
-  return type === 'Boarding House';
+  return propertyVocabulary(type).allowsSharedUnits;
 }
 
 /**
@@ -250,7 +254,7 @@ export function allowsSharedUnits(type: Property['type'] | undefined): boolean {
  * unit each existing tenant should point at.
  */
 export function suggestUnitsFromTenants(
-  property: Pick<Property, 'id' | 'name' | 'units' | 'type'>,
+  property: Pick<Property, 'id' | 'name' | 'units' | 'type' | 'customVocabulary'>,
   tenants: Pick<Tenant, 'id' | 'unit' | 'propertyId' | 'property'>[]
 ): { units: PropertyUnit[]; assignments: { tenantId: string; unitId: string; label: string }[] } {
   const own = tenants.filter((tenant) => tenantInProperty(tenant, property));
@@ -259,7 +263,7 @@ export function suggestUnitsFromTenants(
   const target = Math.max(fromTenants.length, clampInt(property.units, 0, MAX_UNITS_PER_PROPERTY));
   const labels = [...fromTenants];
   const taken = new Set(labels.map(unitLabelKey));
-  const prefix = defaultUnitPrefix(property.type);
+  const prefix = defaultUnitPrefix(property.type, property.customVocabulary);
   for (let n = 1; labels.length < target && n <= MAX_UNITS_PER_PROPERTY * 2; n++) {
     const label = `${prefix} ${n}`;
     if (!taken.has(unitLabelKey(label))) {

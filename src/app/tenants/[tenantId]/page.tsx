@@ -142,7 +142,7 @@ function TenantDetailPage({ title }: { title?: string }) {
                 </label>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {tenant.remindersPaused
-                    ? 'Paused. Assetta will not send this tenant reminders or receipts.'
+                    ? 'Paused. Mwine will not send this tenant reminders or receipts.'
                     : <>Reminders and receipts follow your <Link href="/automations" className="text-primary underline-offset-4 hover:underline">Automations</Link> settings.</>}
                 </p>
               </div>
@@ -153,7 +153,7 @@ function TenantDetailPage({ title }: { title?: string }) {
                   updateTenant({ ...tenant, remindersPaused: !on });
                   toast({
                     title: on ? 'Automatic messages resumed' : 'Automatic messages paused',
-                    description: on ? `${tenant.name} will receive reminders again.` : `Assetta will not message ${tenant.name} automatically.`,
+                    description: on ? `${tenant.name} will receive reminders again.` : `Mwine will not message ${tenant.name} automatically.`,
                   });
                 }}
               />

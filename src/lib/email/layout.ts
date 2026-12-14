@@ -1,7 +1,7 @@
 import { escapeHtml } from '@/lib/html';
 
 /**
- * The one frame every Assetta email uses: brand wordmark, heading, body, an
+ * The one frame every Mwine email uses: brand wordmark, heading, body, an
  * optional button and a footer. Tables and inline styles only, because that is
  * what Gmail, Outlook and phone mail apps render reliably.
  *
@@ -30,7 +30,7 @@ export function appUrl(): string {
 }
 
 export function emailLogoUrl(): string {
-  return `${appUrl()}/email/assetta-wordmark.png`;
+  return `${appUrl()}/email/mwine-wordmark.png`;
 }
 
 /** Escapes plain text and turns its lines into paragraphs. */
@@ -82,7 +82,7 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;c
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#FFFFFF;border:1px solid ${c.line};border-radius:16px;overflow:hidden;">
       <tr><td style="padding:28px 32px 0 32px;">
         <a href="${escapeHtml(appUrl())}" style="text-decoration:none;">
-          <img src="${escapeHtml(emailLogoUrl())}" width="132" height="33" alt="Assetta" style="display:block;border:0;outline:none;width:132px;height:33px;color:${c.navy};font-size:20px;font-weight:700;">
+          <img src="${escapeHtml(emailLogoUrl())}" width="132" height="33" alt="Mwine" style="display:block;border:0;outline:none;width:132px;height:33px;color:${c.navy};font-size:20px;font-weight:700;">
         </a>
       </td></tr>
       <tr><td style="padding:20px 32px 0 32px;">
@@ -100,7 +100,7 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;c
       <tr><td style="padding:24px 32px 28px 32px;">
         <div style="border-top:1px solid ${c.line};padding-top:18px;font-size:12px;line-height:1.6;color:${c.muted};">
           ${footerHtml ? `${footerHtml}<br>` : ''}
-          Sent with <a href="${escapeHtml(appUrl())}" style="color:${c.navy};font-weight:600;text-decoration:none;">Assetta</a>, property management for Zambia.
+          Sent with <a href="${escapeHtml(appUrl())}" style="color:${c.navy};font-weight:600;text-decoration:none;">Mwine</a>, property management for Zambia.
         </div>
       </td></tr>
     </table>

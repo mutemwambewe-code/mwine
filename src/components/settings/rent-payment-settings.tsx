@@ -24,7 +24,7 @@ type Field = keyof RentPaymentDetails;
 
 /**
  * Where landlords set how tenants pay rent. These details appear on every
- * invoice until tenants can pay inside Assetta.
+ * invoice until tenants can pay inside Mwine.
  */
 export function RentPaymentSettings() {
   const { details, isLoading, save } = useRentPaymentDetails();
@@ -96,7 +96,7 @@ export function RentPaymentSettings() {
           <div className="space-y-1.5">
             <CardTitle className="text-2xl font-bold">How tenants pay you</CardTitle>
             <CardDescription className="text-base">
-              Shown on every invoice, with the invoice number as the payment reference. Rent goes straight to you: Assetta never holds it.
+              Shown on every invoice, with the invoice number as the payment reference. Rent goes straight to you: Mwine never holds it.
             </CardDescription>
             {!configured && (
               <p className="text-sm font-medium text-amber-600 dark:text-amber-400">

@@ -65,6 +65,15 @@ function getAdminApp() {
     }
 }
 
+export function isAdminConfigured(): boolean {
+    try {
+        getAdminApp();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export function getAdminAuth(): Auth {
     getAdminApp();
     return getAuth();

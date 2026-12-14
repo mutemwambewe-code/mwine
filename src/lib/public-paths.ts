@@ -7,5 +7,11 @@
  */
 export function isPublicPath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
-  return pathname === '/privacy' || pathname === '/terms' || /^\/(q|track)(\/|$)/.test(pathname);
+  return (
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname === '/refunds' ||
+    pathname === '/portal' ||
+    /^\/(q|track)(\/|$)/.test(pathname)
+  );
 }

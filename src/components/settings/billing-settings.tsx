@@ -37,7 +37,7 @@ export function BillingSettings() {
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle>Subscription Status</CardTitle>
-                            <CardDescription>Manage your Assetta subscription and billing details.</CardDescription>
+                            <CardDescription>Manage your Mwine subscription and billing details.</CardDescription>
                         </div>
                         {isAdmin && (
                             <Badge variant="outline" className="border-purple-500 text-purple-700 gap-1">
@@ -58,7 +58,9 @@ export function BillingSettings() {
                                 {subscription.isActive ? (
                                     <Badge variant="success">Active {isAdmin ? '(Admin)' : ''}</Badge>
                                 ) : isTrialing ? (
-                                    <Badge variant="secondary" className="bg-primary/10 text-primary">{trialDaysLeft} Days Left</Badge>
+                                    <Badge variant="secondary" className="bg-primary/10 text-primary">
+                                        {trialDaysLeft <= 3 ? `Your trial is nearly done (${trialDaysLeft}d left)` : `${trialDaysLeft} Days Left`}
+                                    </Badge>
                                 ) : (
                                     <Badge variant="destructive">Expired</Badge>
                                 )}
@@ -68,10 +70,10 @@ export function BillingSettings() {
 
                     {!subscription.isActive ? (
                         <div className="bg-yellow-50 border-yellow-200 border p-4 rounded-md text-sm text-yellow-800">
-                            <p className="font-semibold mb-1">Choose your plan</p>
-                            <p>Build a plan around your units and messages, then pay with mobile money.</p>
+                            <p className="font-semibold mb-1">{isTrialing ? 'Ready to make Mwine yours?' : 'Continue with Mwine'}</p>
+                            <p>Choose a plan built around your units and messages to keep everything running smoothly.</p>
                             <Button asChild className="mt-3 w-full sm:w-auto">
-                                <Link href="/billing">Choose your plan</Link>
+                                <Link href="/billing">{isTrialing ? 'Commit to Mwine' : 'Continue with Mwine'}</Link>
                             </Button>
                         </div>
                     ) : (

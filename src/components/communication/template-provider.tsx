@@ -16,6 +16,7 @@ type TemplateContextType = {
   restoreTemplate: (id: string) => void;
   permanentlyDeleteTemplate: (id: string) => void;
   isInitialized: boolean;
+  enable: () => void;
 };
 
 const TemplateContext = createContext<TemplateContextType | undefined>(undefined);
@@ -23,13 +24,20 @@ const TemplateContext = createContext<TemplateContextType | undefined>(undefined
 export function TemplateProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
+  const [enabled, setEnabled] = useState(false);
+  const enable = useCallback(() => setEnabled(true), []);
 
   const templatesCollection = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'users', user.uid, 'templates');
   }, [firestore, user]);
 
-  const { data: templatesData, isLoading: isTemplatesLoading } = useCollection<Template>(templatesCollection);
+  const subscribedTemplates = useMemoFirebase(() => {
+    if (!enabled || !templatesCollection) return null;
+    return templatesCollection;
+  }, [enabled, templatesCollection]);
+
+  const { data: templatesData, isLoading: isTemplatesLoading } = useCollection<Template>(subscribedTemplates);
 
   const { activeTemplates, trashedTemplates } = useMemo(() => {
     const active: Template[] = [];
@@ -75,25 +83,30 @@ export function TemplateProvider({ children }: { children: ReactNode }) {
   
   // Seed initial templates if the user has none
   useEffect(() => {
-    if (user && templatesCollection && !isTemplatesLoading && templatesData && templatesData.length === 0) {
+    if (enabled && user && templatesCollection && !isTemplatesLoading && templatesData && templatesData.length === 0) {
       initialTemplates.forEach(async (template) => {
         const docRef = doc(templatesCollection, template.id);
         await setDoc(docRef, template);
       });
     }
-  }, [user, templatesCollection, isTemplatesLoading, templatesData]);
+  }, [enabled, user, templatesCollection, isTemplatesLoading, templatesData]);
 
-  const isInitialized = !isUserLoading && !isTemplatesLoading;
+  const isInitialized = enabled && !isUserLoading && !isTemplatesLoading;
 
-  const value = {
-    activeTemplates,
-    trashedTemplates,
-    addTemplate,
-    trashTemplate,
-    restoreTemplate,
-    permanentlyDeleteTemplate,
-    isInitialized
-  };
+  const value = useMemo(
+    () => ({
+      activeTemplates,
+      trashedTemplates,
+      addTemplate,
+      trashTemplate,
+      restoreTemplate,
+      permanentlyDeleteTemplate,
+      isInitialized,
+      enable,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeTemplates, trashedTemplates, addTemplate, permanentlyDeleteTemplate, isInitialized, enable]
+  );
 
   return <TemplateContext.Provider value={value}>{children}</TemplateContext.Provider>;
 }
@@ -103,5 +116,9 @@ export function useTemplates() {
   if (context === undefined) {
     throw new Error('useTemplates must be used within a TemplateProvider');
   }
+  const { enable } = context;
+  useEffect(() => {
+    enable();
+  }, [enable]);
   return context;
 }

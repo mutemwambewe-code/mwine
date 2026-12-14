@@ -37,7 +37,7 @@ export function BillingClient() {
             <p className="text-muted-foreground">Your subscription will renew on <span className="font-bold text-foreground">{format(new Date(subscription.current_period_end), 'PPP')}</span>.</p>
           )}
           {!isActive && !isTrial && (
-            <p className="text-destructive">Your subscription is inactive. Please choose a plan to continue using Assetta&apos;s features.</p>
+            <p className="text-destructive">Your plan period has ended. Choose your plan to continue with Mwine.</p>
           )}
         </CardContent>
       </Card>
@@ -47,7 +47,7 @@ export function BillingClient() {
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Email Required</AlertTitle>
           <AlertDescription>
-            An email address is required to subscribe. Please <Link href="/settings" className="font-bold underline">add one to your account</Link>.
+            An email address is required to commit to a plan. Please <Link href="/settings" className="font-bold underline">add one to your account</Link>.
           </AlertDescription>
         </Alert>
       )}
@@ -63,7 +63,7 @@ export function BillingClient() {
           <div className="text-center py-10 border-2 border-dashed rounded-lg bg-muted/50">
             <ReceiptText className="mx-auto h-10 w-10 text-muted-foreground" />
             <h3 className="mt-4 text-lg font-semibold">No Payments Yet</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Your payment history will appear here once you subscribe.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Your billing history will appear here once you make Mwine yours.</p>
           </div>
         </CardContent>
       </Card>

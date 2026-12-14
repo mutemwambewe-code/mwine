@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Whether Assetta can be installed as an app, shared by the install card and
+ * Whether Mwine can be installed as an app, shared by the install card and
  * the Settings entry. Chrome, Edge and Samsung Internet hand us a
  * `beforeinstallprompt` event to show their own install dialog later; iPhones
  * and iPads have no such event, so they get "Share, then Add to Home Screen".
